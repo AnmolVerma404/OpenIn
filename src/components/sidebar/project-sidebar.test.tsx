@@ -1,0 +1,66 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+import { ThemeProvider } from "@/components/theme/theme-provider";
+import { MOCK_PROJECTS } from "@/data/mock-projects";
+import { useProjectStore } from "@/store/use-project-store";
+import { ProjectSidebar } from "./project-sidebar";
+
+function renderSidebar() {
+  return render(
+    <ThemeProvider>
+      <ProjectSidebar />
+    </ThemeProvider>,
+  );
+}
+
+describe("ProjectSidebar", () => {
+  beforeEach(() => {
+    useProjectStore.getState().reset();
+  });
+
+  it("renders all projects from the store and selects a project on click", async () => {
+    const user = userEvent.setup();
+    renderSidebar();
+
+    for (const project of MOCK_PROJECTS) {
+      expect(
+        screen.getByRole("button", { name: new RegExp(`^${project.name}`, "i") }),
+      ).toBeInTheDocument();
+    }
+
+    const secondProject = MOCK_PROJECTS[1];
+    await user.click(
+      screen.getByRole("button", {
+        name: new RegExp(`^${secondProject.name}`, "i"),
+      }),
+    );
+
+    expect(useProjectStore.getState().selectedProjectId).toBe(secondProject.id);
+  });
+
+  it("removes a project and shows empty state when all projects are removed", async () => {
+    const user = userEvent.setup();
+    useProjectStore.getState().setProjects([MOCK_PROJECTS[0]]);
+    renderSidebar();
+
+    await user.click(
+      screen.getByRole("button", { name: `Remove ${MOCK_PROJECTS[0].name}` }),
+    );
+
+    expect(useProjectStore.getState().projects).toHaveLength(0);
+    expect(screen.getByText(/no projects yet/i)).toBeInTheDocument();
+  });
+
+  it("updates the global default IDE from the sidebar footer selector", async () => {
+    const user = userEvent.setup();
+    renderSidebar();
+
+    await user.click(
+      screen.getByRole("button", { name: /select default ide/i }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: /cursor/i }));
+
+    expect(useProjectStore.getState().defaultIde).toBe("cursor");
+  });
+});
