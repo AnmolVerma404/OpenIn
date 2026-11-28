@@ -1,0 +1,271 @@
+import { useEffect, useState } from "react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  FolderGit2Icon,
+  FolderPlusIcon,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Separator } from "@/components/ui/separator";
+import { useTheme } from "@/components/theme/theme-provider";
+import {
+  SUPPORTED_IDES,
+  getIdeById,
+  resolveProjectIde,
+} from "@/constants/ides";
+import { useProjectStore } from "@/store/use-project-store";
+
+/**
+ * Main workspace detail pane showing the selected project's path,
+ * per-folder IDE override control, and prominent editor launch action.
+ */
+export function ProjectDetails() {
+  const { theme, resolvedTheme } = useTheme();
+  const projects = useProjectStore((state) => state.projects);
+  const selectedProjectId = useProjectStore((state) => state.selectedProjectId);
+  const defaultIde = useProjectStore((state) => state.defaultIde);
+  const updateProject = useProjectStore((state) => state.updateProject);
+
+  const [copiedPath, setCopiedPath] = useState(false);
+  const [launchNotice, setLaunchNotice] = useState<string | null>(null);
+
+  const selectedProject =
+    projects.find((project) => project.id === selectedProjectId) ?? null;
+
+  // Reset transient feedback when switching projects.
+  useEffect(() => {
+    setCopiedPath(false);
+    setLaunchNotice(null);
+  }, [selectedProjectId]);
+
+  const globalIdeDef = getIdeById(defaultIde);
+
+  const handleCopyPath = async (projectPath: string) => {
+    try {
+      await navigator.clipboard?.writeText(projectPath);
+      setCopiedPath(true);
+      window.setTimeout(() => setCopiedPath(false), 1800);
+    } catch {
+      // Clipboard may be unavailable in restricted environments.
+    }
+  };
+
+  if (!selectedProject) {
+    return (
+      <main
+        aria-label="Workspace details"
+        className="flex flex-1 flex-col overflow-hidden bg-background"
+      >
+        <header className="flex h-12 shrink-0 items-center justify-between border-b border-border px-6">
+          <span className="text-sm font-medium text-muted-foreground">
+            Workspace Overview
+          </span>
+          <Badge variant="outline" className="capitalize">
+            Theme: {theme}
+            {theme === "system" ? ` (${resolvedTheme})` : ""}
+          </Badge>
+        </header>
+
+        <section className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+          <div className="flex size-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+            <FolderGit2Icon className="size-7" aria-hidden="true" />
+          </div>
+          <div className="flex max-w-md flex-col gap-1.5">
+            <h1 className="text-xl font-semibold tracking-tight">
+              Welcome to OpenIn
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Select a project folder from the sidebar—or drag and drop a folder
+              into this window—to launch it in your preferred code editor.
+            </p>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  const effectiveIdeId = resolveProjectIde(selectedProject, defaultIde);
+  const effectiveIde = getIdeById(effectiveIdeId);
+  const isOverridden = selectedProject.defaultIde !== undefined;
+
+  const handleOpenProject = () => {
+    setLaunchNotice(
+      `Ready to run "${effectiveIde.command} ${selectedProject.path}" (Tauri shell launch will be wired in Phase 4).`,
+    );
+  };
+
+  return (
+    <main
+      aria-label="Workspace details"
+      className="flex flex-1 flex-col overflow-hidden bg-background"
+    >
+      {/* Top Context Bar */}
+      <header className="flex h-12 shrink-0 items-center justify-between border-b border-border px-6">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-sm font-medium text-foreground">
+            {selectedProject.name}
+          </span>
+          <Badge variant={isOverridden ? "secondary" : "outline"}>
+            {effectiveIde.name}
+          </Badge>
+        </div>
+
+        <Badge variant="outline" className="shrink-0 capitalize">
+          Theme: {theme}
+          {theme === "system" ? ` (${resolvedTheme})` : ""}
+        </Badge>
+      </header>
+
+      {/* Main Project Detail Pane */}
+      <section className="flex flex-1 flex-col items-center justify-center overflow-y-auto p-8">
+        <div className="flex w-full max-w-xl flex-col gap-6 rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-xs">
+          {/* Project Heading */}
+          <div className="flex items-start gap-4">
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground">
+              <FolderGit2Icon className="size-6" aria-hidden="true" />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <h1 className="truncate text-xl font-semibold tracking-tight">
+                {selectedProject.name}
+              </h1>
+              <p className="text-xs text-muted-foreground">
+                {isOverridden
+                  ? `Custom editor override (${effectiveIde.name})`
+                  : `Using global default (${globalIdeDef.name})`}
+              </p>
+            </div>
+          </div>
+
+          {/* Folder Path Display */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium text-muted-foreground">
+              Folder Path
+            </span>
+            <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2">
+              <code
+                data-testid="project-path"
+                className="min-w-0 flex-1 truncate font-mono text-xs text-foreground select-text"
+                title={selectedProject.path}
+              >
+                {selectedProject.path}
+              </code>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Copy folder path"
+                onClick={() => handleCopyPath(selectedProject.path)}
+              >
+                {copiedPath ? <CheckIcon /> : <CopyIcon />}
+              </Button>
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Primary Launch Action & Per-Folder IDE Override */}
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                size="lg"
+                onClick={handleOpenProject}
+                className="h-11 flex-1 gap-2 text-sm font-medium"
+              >
+                <ExternalLinkIcon data-icon="inline-start" />
+                Open in {effectiveIde.name}
+              </Button>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      aria-label="Change editor for this folder"
+                      className="h-11 gap-1.5"
+                    />
+                  }
+                >
+                  <span>Editor</span>
+                  <ChevronDownIcon data-icon="inline-end" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Folder Editor</DropdownMenuLabel>
+                    <DropdownMenuItem
+                      onClick={() =>
+                        updateProject(selectedProject.id, {
+                          defaultIde: undefined,
+                        })
+                      }
+                    >
+                      <span className="flex-1">
+                        Global Default ({globalIdeDef.name})
+                      </span>
+                      {!isOverridden && (
+                        <CheckIcon
+                          className="text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Override With</DropdownMenuLabel>
+                    {SUPPORTED_IDES.map((ide) => (
+                      <DropdownMenuItem
+                        key={ide.id}
+                        onClick={() =>
+                          updateProject(selectedProject.id, {
+                            defaultIde: ide.id,
+                          })
+                        }
+                      >
+                        <span className="flex-1">{ide.name}</span>
+                        {selectedProject.defaultIde === ide.id && (
+                          <CheckIcon
+                            className="text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
+            {launchNotice && (
+              <p
+                role="status"
+                className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground"
+              >
+                {launchNotice}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Subtle Drag-and-Drop Tip */}
+        <div className="mt-6 flex items-center gap-2 text-xs text-muted-foreground">
+          <FolderPlusIcon className="size-3.5" aria-hidden="true" />
+          <span>
+            Drag and drop any project folder into this window to add it
+          </span>
+        </div>
+      </section>
+    </main>
+  );
+}
