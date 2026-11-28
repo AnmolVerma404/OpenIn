@@ -1,0 +1,150 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { MOCK_PROJECTS } from "@/data/mock-projects";
+import { useProjectStore } from "./use-project-store";
+
+describe("useProjectStore", () => {
+  beforeEach(() => {
+    useProjectStore.getState().reset();
+  });
+
+  it("initializes with mock projects, first project selected, and vscode as global default", () => {
+    const state = useProjectStore.getState();
+
+    expect(state.projects).toHaveLength(MOCK_PROJECTS.length);
+    expect(state.selectedProjectId).toBe(MOCK_PROJECTS[0].id);
+    expect(state.defaultIde).toBe("vscode");
+  });
+
+  it("adds a new project with a derived folder name and selects it", () => {
+    const added = useProjectStore.getState().addProject({
+      path: "D:\\Code\\NewRepo\\",
+    });
+
+    const state = useProjectStore.getState();
+    expect(added.name).toBe("NewRepo");
+    expect(added.path).toBe("D:\\Code\\NewRepo");
+    expect(added.defaultIde).toBeUndefined();
+    expect(state.projects).toHaveLength(MOCK_PROJECTS.length + 1);
+    expect(state.selectedProjectId).toBe(added.id);
+  });
+
+  it("adds a project with a custom name and per-folder IDE override", () => {
+    const added = useProjectStore.getState().addProject({
+      name: "Custom Backend",
+      path: "/Users/dev/backend/",
+      defaultIde: "intellij",
+    });
+
+    expect(added.name).toBe("Custom Backend");
+    expect(added.path).toBe("/Users/dev/backend");
+    expect(added.defaultIde).toBe("intellij");
+  });
+
+  it("prevents duplicate project paths and selects the existing project instead", () => {
+    const existing = MOCK_PROJECTS[1];
+    const result = useProjectStore.getState().addProject({
+      path: `${existing.path}/`,
+    });
+
+    const state = useProjectStore.getState();
+    expect(result.id).toBe(existing.id);
+    expect(state.projects).toHaveLength(MOCK_PROJECTS.length);
+    expect(state.selectedProjectId).toBe(existing.id);
+  });
+
+  it("throws when attempting to add a project with an empty path", () => {
+    expect(() =>
+      useProjectStore.getState().addProject({ path: "   " }),
+    ).toThrow("Project path cannot be empty");
+  });
+
+  it("removes a non-selected project without changing the current selection", () => {
+    const firstId = MOCK_PROJECTS[0].id;
+    const secondId = MOCK_PROJECTS[1].id;
+
+    useProjectStore.getState().removeProject(secondId);
+
+    const state = useProjectStore.getState();
+    expect(state.projects.some((p) => p.id === secondId)).toBe(false);
+    expect(state.selectedProjectId).toBe(firstId);
+  });
+
+  it("updates selection cleanly when removing the currently selected project", () => {
+    const firstId = MOCK_PROJECTS[0].id;
+    const secondId = MOCK_PROJECTS[1].id;
+
+    useProjectStore.getState().removeProject(firstId);
+    expect(useProjectStore.getState().selectedProjectId).toBe(secondId);
+
+    // Removing all remaining projects sets selectedProjectId to null
+    for (const project of [...useProjectStore.getState().projects]) {
+      useProjectStore.getState().removeProject(project.id);
+    }
+    expect(useProjectStore.getState().projects).toHaveLength(0);
+    expect(useProjectStore.getState().selectedProjectId).toBeNull();
+  });
+
+  it("updates a project's name, path, and per-folder defaultIde override", () => {
+    const targetId = MOCK_PROJECTS[0].id;
+
+    useProjectStore.getState().updateProject(targetId, {
+      name: "OpenIn Desktop",
+      path: "/Users/dev/workspace/openin-desktop/",
+      defaultIde: "zed",
+    });
+
+    const updated = useProjectStore
+      .getState()
+      .projects.find((p) => p.id === targetId);
+    expect(updated).toEqual({
+      id: targetId,
+      name: "OpenIn Desktop",
+      path: "/Users/dev/workspace/openin-desktop",
+      defaultIde: "zed",
+    });
+
+    // Clearing the per-folder override reverts to inheriting the global default
+    useProjectStore.getState().updateProject(targetId, {
+      defaultIde: undefined,
+    });
+
+    const cleared = useProjectStore
+      .getState()
+      .projects.find((p) => p.id === targetId);
+    expect(cleared?.defaultIde).toBeUndefined();
+    expect("defaultIde" in (cleared ?? {})).toBe(false);
+  });
+
+  it("updates the global default IDE and supports project selection", () => {
+    const thirdId = MOCK_PROJECTS[2].id;
+
+    useProjectStore.getState().setDefaultIde("cursor");
+    useProjectStore.getState().selectProject(thirdId);
+
+    expect(useProjectStore.getState().defaultIde).toBe("cursor");
+    expect(useProjectStore.getState().selectedProjectId).toBe(thirdId);
+
+    // Selecting an unknown ID leaves selection unchanged
+    useProjectStore.getState().selectProject("does-not-exist");
+    expect(useProjectStore.getState().selectedProjectId).toBe(thirdId);
+
+    // Explicitly clearing selection with null works
+    useProjectStore.getState().selectProject(null);
+    expect(useProjectStore.getState().selectedProjectId).toBeNull();
+  });
+
+  it("replaces projects via setProjects and preserves or resets selection", () => {
+    useProjectStore.getState().setProjects([
+      {
+        id: "persisted-1",
+        name: "persisted-app",
+        path: "/srv/persisted-app/",
+      },
+    ]);
+
+    const state = useProjectStore.getState();
+    expect(state.projects).toHaveLength(1);
+    expect(state.projects[0].path).toBe("/srv/persisted-app");
+    expect(state.selectedProjectId).toBe("persisted-1");
+  });
+});
