@@ -3,6 +3,8 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { useTheme } from "@/components/theme/theme-provider";
+import { getIdeById } from "@/constants/ides";
+import { useProjectStore } from "@/store/use-project-store";
 
 /**
  * Root desktop layout skeleton inspired by GitHub Desktop:
@@ -11,6 +13,8 @@ import { useTheme } from "@/components/theme/theme-provider";
  */
 export function AppShell() {
   const { theme, resolvedTheme } = useTheme();
+  const defaultIde = useProjectStore((state) => state.defaultIde);
+  const defaultIdeLabel = getIdeById(defaultIde).name;
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-background text-foreground">
@@ -56,7 +60,9 @@ export function AppShell() {
         {/* Sidebar Footer: Theme Switcher */}
         <footer className="flex h-12 shrink-0 items-center justify-between px-3">
           <ThemeToggle />
-          <span className="text-xs text-muted-foreground">Default: VS Code</span>
+          <span className="text-xs text-muted-foreground">
+            Default: {defaultIdeLabel}
+          </span>
         </footer>
       </aside>
 
