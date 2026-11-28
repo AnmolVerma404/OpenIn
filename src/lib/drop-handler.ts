@@ -1,6 +1,13 @@
 import { normalizeProjectPath } from "@/constants/ides";
 import type { NewProjectInput, Project } from "@/types/project";
 
+export interface DropExtractionResult {
+  /** Valid folder paths extracted from the drop payload. */
+  paths: string[];
+  /** Number of dropped entries explicitly identified as non-folder files and skipped. */
+  rejectedCount: number;
+}
+
 /**
  * Convert a `file://` URI (e.g. from OS drag-and-drop `text/uri-list`) into a
  * clean local filesystem path for Windows or POSIX.
@@ -47,15 +54,65 @@ function looksLikeFilesystemPath(value: string): boolean {
 }
 
 /**
- * Extract candidate folder paths from a browser `DataTransfer` payload.
- * Checks `text/uri-list`, dropped `File` objects (including Electron/Tauri `.path`
- * extensions when available), and `text/plain` filesystem paths.
+ * Inspect `DataTransferItemList` (when available in browser drag-and-drop) to detect
+ * whether dropped entries are directories or regular files via `webkitGetAsEntry()`.
  */
-export function extractPathsFromDataTransfer(
+function inspectDataTransferItems(dataTransfer: DataTransfer): {
+  hasEntries: boolean;
+  directoryNames: Set<string>;
+  rejectedFileCount: number;
+} {
+  const directoryNames = new Set<string>();
+  let hasEntries = false;
+  let rejectedFileCount = 0;
+
+  if (!dataTransfer.items || dataTransfer.items.length === 0) {
+    return { hasEntries, directoryNames, rejectedFileCount };
+  }
+
+  for (const item of Array.from(dataTransfer.items)) {
+    const itemWithEntry = item as DataTransferItem & {
+      webkitGetAsEntry?: () => { isDirectory: boolean; name?: string } | null;
+    };
+    if (typeof itemWithEntry.webkitGetAsEntry !== "function") {
+      continue;
+    }
+
+    const entry = itemWithEntry.webkitGetAsEntry();
+    if (!entry) {
+      continue;
+    }
+
+    hasEntries = true;
+    if (entry.isDirectory) {
+      if (entry.name) {
+        directoryNames.add(entry.name.toLowerCase());
+      }
+    } else {
+      rejectedFileCount += 1;
+    }
+  }
+
+  return { hasEntries, directoryNames, rejectedFileCount };
+}
+
+/**
+ * Extract candidate folder paths and rejected file count from a browser `DataTransfer`.
+ * Skips any entry identified as a regular file via `webkitGetAsEntry()`.
+ */
+export function extractDropCandidates(
   dataTransfer: DataTransfer | null | undefined,
-): string[] {
+): DropExtractionResult {
   if (!dataTransfer) {
-    return [];
+    return { paths: [], rejectedCount: 0 };
+  }
+
+  const { hasEntries, directoryNames, rejectedFileCount } =
+    inspectDataTransferItems(dataTransfer);
+
+  // If browser entries were inspected and none were directories, reject everything.
+  if (hasEntries && directoryNames.size === 0 && rejectedFileCount > 0) {
+    return { paths: [], rejectedCount: rejectedFileCount };
   }
 
   const collected: string[] = [];
@@ -80,6 +137,14 @@ export function extractPathsFromDataTransfer(
   // 2. Inspect dropped File objects when no URI list paths were found
   if (collected.length === 0 && dataTransfer.files && dataTransfer.files.length > 0) {
     for (const file of Array.from(dataTransfer.files)) {
+      if (
+        hasEntries &&
+        directoryNames.size > 0 &&
+        !directoryNames.has(file.name.toLowerCase())
+      ) {
+        continue;
+      }
+
       const fileWithPath = file as File & { path?: string };
       if (typeof fileWithPath.path === "string" && fileWithPath.path.trim()) {
         const normalized = normalizeProjectPath(fileWithPath.path);
@@ -87,7 +152,6 @@ export function extractPathsFromDataTransfer(
           collected.push(normalized);
         }
       } else if (file.name.trim()) {
-        // Browser security sandboxes hide full paths; fall back to folder/file name in web preview.
         const normalized = normalizeProjectPath(file.name);
         if (normalized) {
           collected.push(normalized);
@@ -113,7 +177,7 @@ export function extractPathsFromDataTransfer(
 
   // Deduplicate while preserving order
   const seen = new Set<string>();
-  return collected.filter((item) => {
+  const uniquePaths = collected.filter((item) => {
     const key = item.toLowerCase();
     if (seen.has(key)) {
       return false;
@@ -121,6 +185,20 @@ export function extractPathsFromDataTransfer(
     seen.add(key);
     return true;
   });
+
+  return {
+    paths: uniquePaths,
+    rejectedCount: rejectedFileCount,
+  };
+}
+
+/**
+ * Convenience helper returning only the valid extracted folder paths.
+ */
+export function extractPathsFromDataTransfer(
+  dataTransfer: DataTransfer | null | undefined,
+): string[] {
+  return extractDropCandidates(dataTransfer).paths;
 }
 
 /**

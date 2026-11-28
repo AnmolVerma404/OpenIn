@@ -81,4 +81,24 @@ describe("App", () => {
       "D:\\Code\\DroppedApp",
     );
   });
+
+  it("ignores dropped files and displays a folder-only alert banner", () => {
+    mockMatchMedia(false);
+    render(<App />);
+
+    const initialCount = useProjectStore.getState().projects.length;
+
+    fireEvent.drop(window, {
+      dataTransfer: {
+        files: [{ name: "notes.txt", path: "D:\\Code\\notes.txt" }],
+        items: [{ webkitGetAsEntry: () => ({ isDirectory: false, name: "notes.txt" }) }],
+        getData: () => "",
+      },
+    });
+
+    expect(useProjectStore.getState().projects).toHaveLength(initialCount);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /only folders can be added to openin/i,
+    );
+  });
 });

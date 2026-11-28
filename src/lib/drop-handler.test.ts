@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  extractDropCandidates,
   extractPathsFromDataTransfer,
   parseFileUriToPath,
   processDroppedPaths,
@@ -10,9 +11,13 @@ function createMockDataTransfer(options: {
   uriList?: string;
   plainText?: string;
   files?: Array<{ name: string; path?: string }>;
+  items?: Array<{ isDirectory: boolean; name: string }>;
 }): DataTransfer {
   return {
     files: (options.files ?? []) as unknown as FileList,
+    items: (options.items ?? []).map((entry) => ({
+      webkitGetAsEntry: () => entry,
+    })) as unknown as DataTransferItemList,
     getData: (type: string) => {
       if (type === "text/uri-list") return options.uriList ?? "";
       if (type === "text/plain") return options.plainText ?? "";
@@ -82,5 +87,23 @@ describe("drop-handler", () => {
     expect(addProject).toHaveBeenNthCalledWith(1, { path: "/Users/dev/one" });
     expect(addProject).toHaveBeenNthCalledWith(2, { path: "D:\\Two" });
     expect(added).toHaveLength(2);
+  });
+
+  it("rejects non-directory file entries when webkitGetAsEntry reports a file", () => {
+    const dt = createMockDataTransfer({
+      files: [
+        { name: "README.md", path: "D:\\Code\\README.md" },
+        { name: "OpenIn", path: "D:\\Code\\OpenIn" },
+      ],
+      items: [
+        { name: "README.md", isDirectory: false },
+        { name: "OpenIn", isDirectory: true },
+      ],
+    });
+
+    expect(extractDropCandidates(dt)).toEqual({
+      paths: ["D:\\Code\\OpenIn"],
+      rejectedCount: 1,
+    });
   });
 });
