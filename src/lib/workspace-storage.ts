@@ -47,6 +47,9 @@ function sanitizeProject(raw: unknown): Project | null {
   if (isValidIdeId(candidate.defaultIde)) {
     project.defaultIde = candidate.defaultIde;
   }
+  if (candidate.pinned === true) {
+    project.pinned = true;
+  }
 
   return project;
 }

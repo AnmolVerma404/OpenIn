@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import * as folderPicker from "@/lib/folder-picker";
 import { MOCK_PROJECTS } from "@/test/fixtures/mock-projects";
 import { useProjectStore } from "@/store/use-project-store";
 import { ProjectSidebar } from "./project-sidebar";
@@ -63,5 +64,75 @@ describe("ProjectSidebar", () => {
     await user.click(await screen.findByRole("menuitem", { name: /cursor/i }));
 
     expect(useProjectStore.getState().defaultIde).toBe("cursor");
+  });
+
+  it("adds folders returned by the native folder picker from the sidebar header", async () => {
+    const user = userEvent.setup();
+    const pickSpy = vi
+      .spyOn(folderPicker, "pickProjectFolders")
+      .mockResolvedValue(["D:\\Code\\PickedRepo"]);
+
+    renderSidebar();
+
+    await user.click(
+      screen.getByRole("button", { name: /add project folder/i }),
+    );
+
+    expect(pickSpy).toHaveBeenCalledTimes(1);
+    expect(
+      useProjectStore
+        .getState()
+        .projects.some((p) => p.path === "D:\\Code\\PickedRepo"),
+    ).toBe(true);
+
+    pickSpy.mockRestore();
+  });
+
+  it("renames a project inline from the sidebar hover action", async () => {
+    const user = userEvent.setup();
+    renderSidebar();
+
+    const target = MOCK_PROJECTS[1];
+    await user.click(
+      screen.getByRole("button", { name: `Rename ${target.name}` }),
+    );
+
+    const input = screen.getByRole("textbox", {
+      name: `Edit name for ${target.name}`,
+    });
+    await user.clear(input);
+    await user.type(input, "Gateway Service{Enter}");
+
+    const updated = useProjectStore
+      .getState()
+      .projects.find((p) => p.id === target.id);
+    expect(updated?.name).toBe("Gateway Service");
+    expect(updated?.path).toBe(target.path);
+  });
+
+  it("pins a project into a dedicated Pinned section and unpins it back", async () => {
+    const user = userEvent.setup();
+    renderSidebar();
+
+    const target = MOCK_PROJECTS[2];
+    expect(
+      screen.queryByRole("region", { name: /pinned projects/i }),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: `Pin ${target.name}` }),
+    );
+
+    const pinnedSection = screen.getByRole("region", {
+      name: /pinned projects/i,
+    });
+    expect(pinnedSection).toHaveTextContent(target.name);
+
+    await user.click(
+      screen.getByRole("button", { name: `Unpin ${target.name}` }),
+    );
+    expect(
+      screen.queryByRole("region", { name: /pinned projects/i }),
+    ).not.toBeInTheDocument();
   });
 });

@@ -8,8 +8,11 @@ import {
   FolderGit2Icon,
   FolderPlusIcon,
   Loader2Icon,
+  PinIcon,
+  PinOffIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { pickProjectFolders } from "@/lib/folder-picker";
 import { openProjectInIde } from "@/lib/tauri-launcher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import { useTheme } from "@/components/theme/theme-provider";
+import { ProjectNameEditor } from "@/components/workspace/project-name-editor";
 import {
   SUPPORTED_IDES,
   getIdeById,
@@ -45,7 +49,16 @@ export function ProjectDetails() {
   const projects = useProjectStore((state) => state.projects);
   const selectedProjectId = useProjectStore((state) => state.selectedProjectId);
   const defaultIde = useProjectStore((state) => state.defaultIde);
+  const addProject = useProjectStore((state) => state.addProject);
   const updateProject = useProjectStore((state) => state.updateProject);
+  const togglePinProject = useProjectStore((state) => state.togglePinProject);
+
+  const handleAddFolder = async () => {
+    const paths = await pickProjectFolders();
+    for (const folderPath of paths) {
+      addProject({ path: folderPath });
+    }
+  };
 
   const [copiedPath, setCopiedPath] = useState(false);
   const [isLaunching, setIsLaunching] = useState(false);
@@ -99,10 +112,15 @@ export function ProjectDetails() {
               Welcome to OpenIn
             </h1>
             <p className="text-sm text-muted-foreground">
-              Select a project folder from the sidebar—or drag and drop a folder
-              into this window—to launch it in your preferred code editor.
+              Select a project folder from the sidebar, click Add Folder, or
+              drag and drop a folder into this window to launch it in your
+              preferred code editor.
             </p>
           </div>
+          <Button size="lg" onClick={handleAddFolder}>
+            <FolderPlusIcon data-icon="inline-start" />
+            Add Folder
+          </Button>
         </section>
       </main>
     );
@@ -162,9 +180,38 @@ export function ProjectDetails() {
               <FolderGit2Icon className="size-6" aria-hidden="true" />
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <h1 className="truncate text-xl font-semibold tracking-tight">
-                {selectedProject.name}
-              </h1>
+              <div className="flex items-center justify-between gap-2">
+                <ProjectNameEditor
+                  name={selectedProject.name}
+                  path={selectedProject.path}
+                  onRename={(nextName) =>
+                    updateProject(selectedProject.id, { name: nextName })
+                  }
+                />
+                <Button
+                  type="button"
+                  variant={selectedProject.pinned ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-pressed={Boolean(selectedProject.pinned)}
+                  aria-label={
+                    selectedProject.pinned ? "Unpin project" : "Pin project"
+                  }
+                  onClick={() => togglePinProject(selectedProject.id)}
+                  className="shrink-0 gap-1.5 text-xs"
+                >
+                  {selectedProject.pinned ? (
+                    <>
+                      <PinOffIcon data-icon="inline-start" />
+                      Pinned
+                    </>
+                  ) : (
+                    <>
+                      <PinIcon data-icon="inline-start" />
+                      Pin
+                    </>
+                  )}
+                </Button>
+              </div>
               <p className="text-xs text-muted-foreground">
                 {isOverridden
                   ? `Custom editor override (${effectiveIde.name})`

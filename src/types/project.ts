@@ -33,6 +33,8 @@ export interface Project {
    * When omitted (`undefined`), the project inherits the global `defaultIde`.
    */
   defaultIde?: IdeId;
+  /** Whether the project is pinned to the top of the sidebar. */
+  pinned?: boolean;
 }
 
 /**
@@ -52,4 +54,6 @@ export interface NewProjectInput {
  * Passing `{ defaultIde: undefined }` explicitly clears a per-folder override
  * so the project falls back to the global default IDE.
  */
-export type ProjectUpdate = Partial<Pick<Project, "name" | "path" | "defaultIde">>;
+export type ProjectUpdate = Partial<
+  Pick<Project, "name" | "path" | "defaultIde" | "pinned">
+>;
