@@ -10,7 +10,7 @@ describe("App", () => {
     useProjectStore.getState().reset();
   });
 
-  it("renders the desktop layout with project sidebar and selected project details", () => {
+  it("renders an empty onboarding workspace on a fresh install", () => {
     mockMatchMedia(false);
     render(<App />);
 
@@ -21,8 +21,9 @@ describe("App", () => {
       screen.getByRole("main", { name: /workspace details/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /open in vs code/i }),
+      screen.getByRole("heading", { name: /welcome to openin/i }),
     ).toBeInTheDocument();
+    expect(screen.getByText(/no projects yet/i)).toBeInTheDocument();
   });
 
   it("toggles between light, dark, and system themes via the theme menu", async () => {

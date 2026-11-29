@@ -4,7 +4,6 @@ import {
   extractFolderName,
   normalizeProjectPath,
 } from "@/constants/ides";
-import { MOCK_PROJECTS } from "@/data/mock-projects";
 import { loadWorkspace, saveWorkspace } from "@/lib/workspace-storage";
 import type {
   IdeId,
@@ -52,10 +51,9 @@ function createInitialState(): Pick<
   ProjectStoreState,
   "projects" | "selectedProjectId" | "defaultIde" | "isHydrated"
 > {
-  const initialProjects = MOCK_PROJECTS.map((project) => ({ ...project }));
   return {
-    projects: initialProjects,
-    selectedProjectId: initialProjects[0]?.id ?? null,
+    projects: [],
+    selectedProjectId: null,
     defaultIde: DEFAULT_GLOBAL_IDE,
     isHydrated: false,
   };
