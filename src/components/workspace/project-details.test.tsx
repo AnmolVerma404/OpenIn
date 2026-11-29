@@ -35,7 +35,7 @@ describe("ProjectDetails", () => {
     expect(openButton).toBeInTheDocument();
 
     await user.click(openButton);
-    expect(screen.getByRole("status")).toHaveTextContent(
+    expect(await screen.findByRole("status")).toHaveTextContent(
       `code ${first.path}`,
     );
   });
