@@ -87,4 +87,26 @@ describe("ProjectSidebar", () => {
 
     pickSpy.mockRestore();
   });
+
+  it("renames a project inline from the sidebar hover action", async () => {
+    const user = userEvent.setup();
+    renderSidebar();
+
+    const target = MOCK_PROJECTS[1];
+    await user.click(
+      screen.getByRole("button", { name: `Rename ${target.name}` }),
+    );
+
+    const input = screen.getByRole("textbox", {
+      name: `Edit name for ${target.name}`,
+    });
+    await user.clear(input);
+    await user.type(input, "Gateway Service{Enter}");
+
+    const updated = useProjectStore
+      .getState()
+      .projects.find((p) => p.id === target.id);
+    expect(updated?.name).toBe("Gateway Service");
+    expect(updated?.path).toBe(target.path);
+  });
 });

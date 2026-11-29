@@ -1,9 +1,13 @@
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
+  CheckIcon,
   FolderIcon,
   FolderOpenIcon,
   FolderPlusIcon,
+  PencilIcon,
   TerminalSquareIcon,
   Trash2Icon,
+  XIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { pickProjectFolders } from "@/lib/folder-picker";
@@ -17,19 +21,60 @@ import { useProjectStore } from "@/store/use-project-store";
 
 /**
  * GitHub Desktop-inspired left sidebar listing tracked project folders,
- * supporting selection, removal, and global theme/IDE configuration.
+ * supporting selection, inline rename, removal, and global theme/IDE configuration.
  */
 export function ProjectSidebar() {
   const projects = useProjectStore((state) => state.projects);
   const selectedProjectId = useProjectStore((state) => state.selectedProjectId);
   const selectProject = useProjectStore((state) => state.selectProject);
   const addProject = useProjectStore((state) => state.addProject);
+  const updateProject = useProjectStore((state) => state.updateProject);
   const removeProject = useProjectStore((state) => state.removeProject);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftName, setDraftName] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (editingId) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [editingId]);
 
   const handleAddFolder = async () => {
     const paths = await pickProjectFolders();
     for (const folderPath of paths) {
       addProject({ path: folderPath });
+    }
+  };
+
+  const startEditing = (id: string, currentName: string) => {
+    setEditingId(id);
+    setDraftName(currentName);
+  };
+
+  const cancelEditing = () => {
+    setEditingId(null);
+    setDraftName("");
+  };
+
+  const handleRenameSubmit = (event: FormEvent, id: string, currentName: string) => {
+    event.preventDefault();
+    const trimmed = draftName.trim();
+    if (!trimmed) {
+      return;
+    }
+    if (trimmed !== currentName) {
+      updateProject(id, { name: trimmed });
+    }
+    cancelEditing();
+  };
+
+  const handleRenameKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      cancelEditing();
     }
   };
 
@@ -86,9 +131,54 @@ export function ProjectSidebar() {
             <ul className="flex flex-col gap-1">
               {projects.map((project) => {
                 const isSelected = project.id === selectedProjectId;
+                const isEditing = editingId === project.id;
                 const overrideIde = project.defaultIde
                   ? getIdeById(project.defaultIde)
                   : null;
+
+                if (isEditing) {
+                  const trimmedDraft = draftName.trim();
+                  return (
+                    <li key={project.id}>
+                      <form
+                        onSubmit={(event) =>
+                          handleRenameSubmit(event, project.id, project.name)
+                        }
+                        className="flex items-center gap-1 rounded-lg bg-sidebar-accent px-2 py-1.5"
+                      >
+                        <input
+                          ref={inputRef}
+                          type="text"
+                          value={draftName}
+                          onChange={(event) => setDraftName(event.target.value)}
+                          onKeyDown={handleRenameKeyDown}
+                          aria-label={`Edit name for ${project.name}`}
+                          className="h-6 min-w-0 flex-1 rounded-sm border border-input bg-background px-1.5 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+                        />
+                        <Button
+                          type="submit"
+                          variant="ghost"
+                          size="icon-xs"
+                          disabled={!trimmedDraft}
+                          aria-label={`Save name for ${project.name}`}
+                          title="Save"
+                        >
+                          <CheckIcon />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={cancelEditing}
+                          aria-label={`Cancel rename for ${project.name}`}
+                          title="Cancel"
+                        >
+                          <XIcon />
+                        </Button>
+                      </form>
+                    </li>
+                  );
+                }
 
                 return (
                   <li key={project.id} className="group relative flex items-center">
@@ -97,7 +187,7 @@ export function ProjectSidebar() {
                       onClick={() => selectProject(project.id)}
                       aria-current={isSelected ? "true" : undefined}
                       className={cn(
-                        "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 pr-8 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+                        "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 pr-14 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
                         isSelected
                           ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
                           : "text-sidebar-foreground hover:bg-sidebar-accent/60",
@@ -124,18 +214,34 @@ export function ProjectSidebar() {
                       </div>
                     </button>
 
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={`Remove ${project.name}`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        removeProject(project.id);
-                      }}
-                      className="absolute right-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 text-muted-foreground hover:text-destructive"
-                    >
-                      <Trash2Icon />
-                    </Button>
+                    <div className="absolute right-1.5 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={`Rename ${project.name}`}
+                        title={`Rename ${project.name}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          startEditing(project.id, project.name);
+                        }}
+                        className="text-muted-foreground hover:text-foreground"
+                      >
+                        <PencilIcon />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={`Remove ${project.name}`}
+                        title={`Remove ${project.name}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          removeProject(project.id);
+                        }}
+                        className="text-muted-foreground hover:text-destructive"
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </div>
                   </li>
                 );
               })}
