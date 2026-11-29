@@ -93,4 +93,23 @@ describe("ProjectDetails", () => {
 
     pickSpy.mockRestore();
   });
+
+  it("renames the selected project in the store while preserving its path", async () => {
+    const user = userEvent.setup();
+    renderDetails();
+
+    const first = MOCK_PROJECTS[0];
+    await user.click(screen.getByRole("button", { name: /rename project/i }));
+    const input = screen.getByRole("textbox", {
+      name: /project display name/i,
+    });
+    await user.clear(input);
+    await user.type(input, "Core Workspace{Enter}");
+
+    const updated = useProjectStore
+      .getState()
+      .projects.find((p) => p.id === first.id);
+    expect(updated?.name).toBe("Core Workspace");
+    expect(updated?.path).toBe(first.path);
+  });
 });

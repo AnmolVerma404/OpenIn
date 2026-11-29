@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import { useTheme } from "@/components/theme/theme-provider";
+import { ProjectNameEditor } from "@/components/workspace/project-name-editor";
 import {
   SUPPORTED_IDES,
   getIdeById,
@@ -176,9 +177,13 @@ export function ProjectDetails() {
               <FolderGit2Icon className="size-6" aria-hidden="true" />
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <h1 className="truncate text-xl font-semibold tracking-tight">
-                {selectedProject.name}
-              </h1>
+              <ProjectNameEditor
+                name={selectedProject.name}
+                path={selectedProject.path}
+                onRename={(nextName) =>
+                  updateProject(selectedProject.id, { name: nextName })
+                }
+              />
               <p className="text-xs text-muted-foreground">
                 {isOverridden
                   ? `Custom editor override (${effectiveIde.name})`
