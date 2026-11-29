@@ -36,4 +36,16 @@ describe("GitHub Actions workflows", () => {
     expect(content).toContain("npm run build");
     expect(content).toContain("cargo test --manifest-path src-tauri/Cargo.toml");
   });
+
+  it("uses a unique non-.app Tauri bundle identifier for cross-platform releases", () => {
+    const tauriConfPath = path.join(ROOT_DIR, "src-tauri/tauri.conf.json");
+    const tauriConf = JSON.parse(fs.readFileSync(tauriConfPath, "utf8")) as {
+      productName: string;
+      identifier: string;
+    };
+
+    expect(tauriConf.productName).toBe("OpenIn");
+    expect(tauriConf.identifier).toBe("com.av404.openin");
+    expect(tauriConf.identifier.endsWith(".app")).toBe(false);
+  });
 });
