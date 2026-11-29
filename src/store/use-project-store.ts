@@ -5,6 +5,7 @@ import {
   normalizeProjectPath,
 } from "@/constants/ides";
 import { MOCK_PROJECTS } from "@/data/mock-projects";
+import { loadWorkspace, saveWorkspace } from "@/lib/workspace-storage";
 import type {
   IdeId,
   NewProjectInput,
@@ -19,7 +20,11 @@ export interface ProjectStoreState {
   selectedProjectId: string | null;
   /** Global default IDE applied to projects without a per-folder override. */
   defaultIde: IdeId;
+  /** Whether initial persisted workspace hydration has completed. */
+  isHydrated: boolean;
 
+  /** Load persisted projects and default IDE from local storage on app startup. */
+  hydrate: () => Promise<void>;
   /** Add a new project folder (or select the existing entry if the path is already tracked). */
   addProject: (input: NewProjectInput) => Project;
   /** Remove a project by ID and update the active selection if needed. */
@@ -30,7 +35,7 @@ export interface ProjectStoreState {
   selectProject: (id: string | null) => void;
   /** Change the global default IDE. */
   setDefaultIde: (ide: IdeId) => void;
-  /** Replace the full project list (used when hydrating from persistent storage). */
+  /** Replace the full project list (used when hydrating or resetting). */
   setProjects: (projects: Project[]) => void;
   /** Reset store state back to initial defaults (useful for tests). */
   reset: () => void;
@@ -45,22 +50,46 @@ function generateProjectId(): string {
 
 function createInitialState(): Pick<
   ProjectStoreState,
-  "projects" | "selectedProjectId" | "defaultIde"
+  "projects" | "selectedProjectId" | "defaultIde" | "isHydrated"
 > {
   const initialProjects = MOCK_PROJECTS.map((project) => ({ ...project }));
   return {
     projects: initialProjects,
     selectedProjectId: initialProjects[0]?.id ?? null,
     defaultIde: DEFAULT_GLOBAL_IDE,
+    isHydrated: false,
   };
+}
+
+function persistCurrentState(state: Pick<ProjectStoreState, "projects" | "defaultIde">) {
+  void saveWorkspace({
+    projects: state.projects,
+    defaultIde: state.defaultIde,
+  });
 }
 
 /**
  * Global workspace store powered by Zustand.
- * Manages tracked project folders, active selection, and global/per-folder IDE settings.
+ * Manages tracked project folders, active selection, global/per-folder IDE settings,
+ * and automatic persistence via `workspace-storage`.
  */
 export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   ...createInitialState(),
+
+  hydrate: async () => {
+    const persisted = await loadWorkspace();
+    if (!persisted) {
+      set({ isHydrated: true });
+      return;
+    }
+
+    set({
+      projects: persisted.projects,
+      defaultIde: persisted.defaultIde,
+      selectedProjectId: persisted.projects[0]?.id ?? null,
+      isHydrated: true,
+    });
+  },
 
   addProject: (input) => {
     const normalizedPath = normalizeProjectPath(input.path);
@@ -87,10 +116,17 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       ...(input.defaultIde !== undefined ? { defaultIde: input.defaultIde } : {}),
     };
 
-    set((state) => ({
-      projects: [...state.projects, newProject],
-      selectedProjectId: newProject.id,
-    }));
+    set((state) => {
+      const nextProjects = [...state.projects, newProject];
+      persistCurrentState({
+        projects: nextProjects,
+        defaultIde: state.defaultIde,
+      });
+      return {
+        projects: nextProjects,
+        selectedProjectId: newProject.id,
+      };
+    });
 
     return newProject;
   },
@@ -111,6 +147,11 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
           nextProjects[index]?.id ?? nextProjects[index - 1]?.id ?? null;
       }
 
+      persistCurrentState({
+        projects: nextProjects,
+        defaultIde: state.defaultIde,
+      });
+
       return {
         projects: nextProjects,
         selectedProjectId: nextSelectedId,
@@ -119,11 +160,13 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   },
 
   updateProject: (id, updates) => {
-    set((state) => ({
-      projects: state.projects.map((project) => {
+    set((state) => {
+      let changed = false;
+      const nextProjects = state.projects.map((project) => {
         if (project.id !== id) {
           return project;
         }
+        changed = true;
 
         const nextPath =
           updates.path !== undefined
@@ -150,8 +193,17 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         }
 
         return updated;
-      }),
-    }));
+      });
+
+      if (changed) {
+        persistCurrentState({
+          projects: nextProjects,
+          defaultIde: state.defaultIde,
+        });
+      }
+
+      return { projects: nextProjects };
+    });
   },
 
   selectProject: (id) => {
@@ -165,7 +217,13 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   },
 
   setDefaultIde: (ide) => {
-    set({ defaultIde: ide });
+    set((state) => {
+      persistCurrentState({
+        projects: state.projects,
+        defaultIde: ide,
+      });
+      return { defaultIde: ide };
+    });
   },
 
   setProjects: (projects) => {
@@ -177,6 +235,10 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       const stillSelected = normalized.some(
         (project) => project.id === state.selectedProjectId,
       );
+      persistCurrentState({
+        projects: normalized,
+        defaultIde: state.defaultIde,
+      });
       return {
         projects: normalized,
         selectedProjectId: stillSelected
