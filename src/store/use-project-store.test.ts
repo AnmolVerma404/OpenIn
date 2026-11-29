@@ -177,4 +177,27 @@ describe("useProjectStore", () => {
     expect(hydrated.projects[0].name).toBe("SavedRepo");
     expect(hydrated.selectedProjectId).toBe("saved-1");
   });
+
+  it("toggles pinned status on a project and persists it across hydration", async () => {
+    useProjectStore.getState().setProjects([...MOCK_PROJECTS]);
+    const targetId = MOCK_PROJECTS[1].id;
+
+    useProjectStore.getState().togglePinProject(targetId);
+    expect(
+      useProjectStore.getState().projects.find((p) => p.id === targetId)?.pinned,
+    ).toBe(true);
+
+    // Simulate restart and verify pinned state survives hydration
+    useProjectStore.getState().reset();
+    await useProjectStore.getState().hydrate();
+    expect(
+      useProjectStore.getState().projects.find((p) => p.id === targetId)?.pinned,
+    ).toBe(true);
+
+    // Unpin removes the flag cleanly
+    useProjectStore.getState().togglePinProject(targetId);
+    expect(
+      useProjectStore.getState().projects.find((p) => p.id === targetId)?.pinned,
+    ).toBeUndefined();
+  });
 });

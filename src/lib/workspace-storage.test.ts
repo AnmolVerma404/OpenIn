@@ -15,6 +15,7 @@ describe("workspace-storage", () => {
           name: "OpenIn",
           path: "D:\\Code\\OpenIn\\",
           defaultIde: "vscode",
+          pinned: true,
         },
       ],
     });
@@ -28,6 +29,7 @@ describe("workspace-storage", () => {
           name: "OpenIn",
           path: "D:\\Code\\OpenIn",
           defaultIde: "vscode",
+          pinned: true,
         },
       ],
     });

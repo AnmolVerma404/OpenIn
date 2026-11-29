@@ -30,6 +30,8 @@ export interface ProjectStoreState {
   removeProject: (id: string) => void;
   /** Update a project's metadata or per-folder IDE override. */
   updateProject: (id: string, updates: ProjectUpdate) => void;
+  /** Pin or unpin a project folder in the sidebar. */
+  togglePinProject: (id: string) => void;
   /** Select a project by ID (or clear selection with `null`). */
   selectProject: (id: string | null) => void;
   /** Change the global default IDE. */
@@ -190,6 +192,14 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
           }
         }
 
+        if ("pinned" in updates) {
+          if (updates.pinned) {
+            updated.pinned = true;
+          } else {
+            delete updated.pinned;
+          }
+        }
+
         return updated;
       });
 
@@ -199,6 +209,36 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
           defaultIde: state.defaultIde,
         });
       }
+
+      return { projects: nextProjects };
+    });
+  },
+
+  togglePinProject: (id) => {
+    set((state) => {
+      let changed = false;
+      const nextProjects = state.projects.map((project) => {
+        if (project.id !== id) {
+          return project;
+        }
+        changed = true;
+        const nextProject = { ...project };
+        if (nextProject.pinned) {
+          delete nextProject.pinned;
+        } else {
+          nextProject.pinned = true;
+        }
+        return nextProject;
+      });
+
+      if (!changed) {
+        return state;
+      }
+
+      persistCurrentState({
+        projects: nextProjects,
+        defaultIde: state.defaultIde,
+      });
 
       return { projects: nextProjects };
     });
