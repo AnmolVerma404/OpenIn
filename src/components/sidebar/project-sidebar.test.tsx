@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import * as folderPicker from "@/lib/folder-picker";
 import { MOCK_PROJECTS } from "@/test/fixtures/mock-projects";
 import { useProjectStore } from "@/store/use-project-store";
 import { ProjectSidebar } from "./project-sidebar";
@@ -63,5 +64,27 @@ describe("ProjectSidebar", () => {
     await user.click(await screen.findByRole("menuitem", { name: /cursor/i }));
 
     expect(useProjectStore.getState().defaultIde).toBe("cursor");
+  });
+
+  it("adds folders returned by the native folder picker from the sidebar header", async () => {
+    const user = userEvent.setup();
+    const pickSpy = vi
+      .spyOn(folderPicker, "pickProjectFolders")
+      .mockResolvedValue(["D:\\Code\\PickedRepo"]);
+
+    renderSidebar();
+
+    await user.click(
+      screen.getByRole("button", { name: /add project folder/i }),
+    );
+
+    expect(pickSpy).toHaveBeenCalledTimes(1);
+    expect(
+      useProjectStore
+        .getState()
+        .projects.some((p) => p.path === "D:\\Code\\PickedRepo"),
+    ).toBe(true);
+
+    pickSpy.mockRestore();
   });
 });

@@ -10,6 +10,7 @@ import {
   Loader2Icon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { pickProjectFolders } from "@/lib/folder-picker";
 import { openProjectInIde } from "@/lib/tauri-launcher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,15 @@ export function ProjectDetails() {
   const projects = useProjectStore((state) => state.projects);
   const selectedProjectId = useProjectStore((state) => state.selectedProjectId);
   const defaultIde = useProjectStore((state) => state.defaultIde);
+  const addProject = useProjectStore((state) => state.addProject);
   const updateProject = useProjectStore((state) => state.updateProject);
+
+  const handleAddFolder = async () => {
+    const paths = await pickProjectFolders();
+    for (const folderPath of paths) {
+      addProject({ path: folderPath });
+    }
+  };
 
   const [copiedPath, setCopiedPath] = useState(false);
   const [isLaunching, setIsLaunching] = useState(false);
@@ -99,10 +108,15 @@ export function ProjectDetails() {
               Welcome to OpenIn
             </h1>
             <p className="text-sm text-muted-foreground">
-              Select a project folder from the sidebar—or drag and drop a folder
-              into this window—to launch it in your preferred code editor.
+              Select a project folder from the sidebar, click Add Folder, or
+              drag and drop a folder into this window to launch it in your
+              preferred code editor.
             </p>
           </div>
+          <Button size="lg" onClick={handleAddFolder}>
+            <FolderPlusIcon data-icon="inline-start" />
+            Add Folder
+          </Button>
         </section>
       </main>
     );

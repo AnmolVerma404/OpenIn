@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import * as folderPicker from "@/lib/folder-picker";
 import { MOCK_PROJECTS } from "@/test/fixtures/mock-projects";
 import { useProjectStore } from "@/store/use-project-store";
 import { ProjectDetails } from "./project-details";
@@ -68,12 +69,28 @@ describe("ProjectDetails", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders welcome empty state when no project is selected", () => {
+  it("renders welcome empty state with Add Folder button when no project is selected", async () => {
+    const user = userEvent.setup();
+    const pickSpy = vi
+      .spyOn(folderPicker, "pickProjectFolders")
+      .mockResolvedValue(["/Users/dev/from-dialog"]);
+
     useProjectStore.getState().selectProject(null);
     renderDetails();
 
     expect(
       screen.getByRole("heading", { name: /welcome to openin/i }),
     ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /add folder/i }));
+
+    expect(pickSpy).toHaveBeenCalledTimes(1);
+    expect(
+      useProjectStore
+        .getState()
+        .projects.some((p) => p.path === "/Users/dev/from-dialog"),
+    ).toBe(true);
+
+    pickSpy.mockRestore();
   });
 });

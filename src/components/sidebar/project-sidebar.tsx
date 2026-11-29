@@ -1,10 +1,12 @@
 import {
   FolderIcon,
   FolderOpenIcon,
+  FolderPlusIcon,
   TerminalSquareIcon,
   Trash2Icon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { pickProjectFolders } from "@/lib/folder-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -21,7 +23,15 @@ export function ProjectSidebar() {
   const projects = useProjectStore((state) => state.projects);
   const selectedProjectId = useProjectStore((state) => state.selectedProjectId);
   const selectProject = useProjectStore((state) => state.selectProject);
+  const addProject = useProjectStore((state) => state.addProject);
   const removeProject = useProjectStore((state) => state.removeProject);
+
+  const handleAddFolder = async () => {
+    const paths = await pickProjectFolders();
+    for (const folderPath of paths) {
+      addProject({ path: folderPath });
+    }
+  };
 
   return (
     <aside
@@ -47,6 +57,15 @@ export function ProjectSidebar() {
           <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
             Projects
           </span>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Add project folder"
+            title="Add project folder"
+            onClick={handleAddFolder}
+          >
+            <FolderPlusIcon />
+          </Button>
         </div>
 
         {projects.length === 0 ? (
