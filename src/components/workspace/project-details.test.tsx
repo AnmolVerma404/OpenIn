@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ThemeProvider } from "@/components/theme/theme-provider";
-import { MOCK_PROJECTS } from "@/data/mock-projects";
+import { MOCK_PROJECTS } from "@/test/fixtures/mock-projects";
 import { useProjectStore } from "@/store/use-project-store";
 import { ProjectDetails } from "./project-details";
 
@@ -17,6 +17,7 @@ function renderDetails() {
 describe("ProjectDetails", () => {
   beforeEach(() => {
     useProjectStore.getState().reset();
+    useProjectStore.getState().setProjects([...MOCK_PROJECTS]);
   });
 
   it("displays selected project path and prominent Open in VS Code button", async () => {

@@ -1,7 +1,95 @@
-# Tauri + React + Typescript
+# OpenIn
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+A lightweight, cross-platform desktop workspace manager built with **Tauri v2**, **React**, **TypeScript**, **Tailwind CSS v4**, and **shadcn/ui**. Organize your developer project folders in a clean GitHub Desktop-inspired interface and launch any project directly in your preferred code editor.
 
-## Recommended IDE Setup
+![OpenIn App Preview](docs/assets/app-preview.png)
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+## Features
+
+- **Multi-IDE Support:** Built from day one to support **VS Code**, **Cursor**, **WebStorm**, **IntelliJ IDEA**, and **Zed**.
+- **Global Default & Per-Folder Overrides:** Set your preferred Default IDE globally in the sidebar footer, or override the editor on a per-folder basis.
+- **Drag-and-Drop Folder Adding:** Drag any folder from File Explorer, Finder, or your Linux file manager directly into OpenIn. Non-folder files are automatically rejected via native Rust `Path::is_dir()` validation.
+- **Persistent Local Workspace:** Your project list, per-folder editor overrides, and global Default IDE are saved locally via Tauri's `plugin-store` (`workspace.json`) and restored automatically on startup.
+- **Native Light, Dark & System Theming:** Follows your OS color scheme by default with live updates and manual override support.
+
+## How OpenIn Works
+
+```mermaid
+flowchart TD
+    A["User drags folder into OpenIn window"] --> B["Tauri Webview onDragDropEvent"]
+    B --> C["Rust command: filter_directory_paths"]
+    C -->|"Path::is_dir() == false"| D["Reject file & show alert banner"]
+    C -->|"Path::is_dir() == true"| E["Add & deduplicate in Zustand store"]
+    E --> F["Persist workspace.json via tauri-plugin-store"]
+    E --> G["Select project in Sidebar"]
+    G --> H["Click Open in Editor"]
+    H --> I["Resolve per-folder override or Global Default IDE"]
+    I --> J["Rust command: open_in_ide"]
+    J --> K["Spawn detached IDE process (VS Code / Cursor / JetBrains / Zed)"]
+```
+
+## Supported IDEs
+
+| Editor | CLI Command | macOS Fallback |
+| --- | --- | --- |
+| **VS Code** *(default)* | `code` | `open -a "Visual Studio Code"` |
+| **Cursor** | `cursor` | `open -a "Cursor"` |
+| **WebStorm** | `webstorm` | `open -a "WebStorm"` |
+| **IntelliJ IDEA** | `idea` | `open -a "IntelliJ IDEA"` |
+| **Zed** | `zed` | `open -a "Zed"` |
+
+> **Tip:** Make sure your chosen editor's CLI (for example, `code` for VS Code) is available on your system `PATH`.
+
+## Installation
+
+Download the latest installer for your operating system from the [GitHub Releases](https://github.com/AnmolVerma404/OpenIn/releases) page:
+
+- **Windows:** `.exe` (NSIS installer, recommended) or `.msi`
+- **macOS:** `.dmg` (`aarch64` for Apple Silicon M1–M4, `x64` for Intel)
+- **Linux:** `.deb` or `.AppImage`
+
+> **Note on unsigned open-source builds:** Because binaries are not signed with paid Windows/Apple certificates yet, Windows may display a SmartScreen prompt (*More info → Run anyway*) and macOS may display a Gatekeeper prompt (*Right-click → Open*).
+
+## Tech Stack
+
+- **Desktop Runtime & Backend:** [Tauri v2](https://v2.tauri.app/) (Rust) + `tauri-plugin-store`
+- **Frontend:** React 19, TypeScript, Vite, Zustand
+- **Styling & UI:** Tailwind CSS v4, shadcn/ui (Base UI), Lucide Icons
+- **Testing:** Vitest, React Testing Library, Rust `cargo test`
+- **CI/CD:** GitHub Actions (automated PR tests + cross-platform tag releases)
+
+## Local Development
+
+### Prerequisites
+- [Node.js](https://nodejs.org/) (v20+)
+- [Rust & Cargo](https://rustup.rs/)
+- OS-specific [Tauri v2 prerequisites](https://v2.tauri.app/start/prerequisites/) (MSVC C++ Build Tools on Windows, Xcode CLT on macOS, WebKitGTK on Linux)
+
+### Commands
+
+```bash
+# Install dependencies
+npm install
+
+# Run frontend in browser (Vite dev server)
+npm run dev
+
+# Run native Tauri desktop app in dev mode
+npm run tauri dev
+
+# Run frontend unit & integration tests
+npm test
+
+# Run Rust backend unit tests
+cargo test --manifest-path src-tauri/Cargo.toml
+
+# Build production frontend bundle
+npm run build
+
+# Build native desktop installer for your current OS
+npm run tauri build
+```
+
+## Contributing
+
+Contributions, bug reports, and feature requests are welcome! Please open an issue first to discuss any major changes, and ensure `npm test`, `npm run build`, and `cargo test --manifest-path src-tauri/Cargo.toml` pass before submitting a Pull Request.

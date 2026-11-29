@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { MOCK_PROJECTS } from "@/data/mock-projects";
+import { MOCK_PROJECTS } from "@/test/fixtures/mock-projects";
 import { useProjectStore } from "./use-project-store";
 
 describe("useProjectStore", () => {
@@ -7,11 +7,11 @@ describe("useProjectStore", () => {
     useProjectStore.getState().reset();
   });
 
-  it("initializes with mock projects, first project selected, and vscode as global default", () => {
+  it("initializes with an empty workspace and vscode as global default", () => {
     const state = useProjectStore.getState();
 
-    expect(state.projects).toHaveLength(MOCK_PROJECTS.length);
-    expect(state.selectedProjectId).toBe(MOCK_PROJECTS[0].id);
+    expect(state.projects).toHaveLength(0);
+    expect(state.selectedProjectId).toBeNull();
     expect(state.defaultIde).toBe("vscode");
   });
 
@@ -24,7 +24,7 @@ describe("useProjectStore", () => {
     expect(added.name).toBe("NewRepo");
     expect(added.path).toBe("D:\\Code\\NewRepo");
     expect(added.defaultIde).toBeUndefined();
-    expect(state.projects).toHaveLength(MOCK_PROJECTS.length + 1);
+    expect(state.projects).toHaveLength(1);
     expect(state.selectedProjectId).toBe(added.id);
   });
 
@@ -41,6 +41,7 @@ describe("useProjectStore", () => {
   });
 
   it("prevents duplicate project paths and selects the existing project instead", () => {
+    useProjectStore.getState().setProjects([...MOCK_PROJECTS]);
     const existing = MOCK_PROJECTS[1];
     const result = useProjectStore.getState().addProject({
       path: `${existing.path}/`,
@@ -59,6 +60,7 @@ describe("useProjectStore", () => {
   });
 
   it("removes a non-selected project without changing the current selection", () => {
+    useProjectStore.getState().setProjects([...MOCK_PROJECTS]);
     const firstId = MOCK_PROJECTS[0].id;
     const secondId = MOCK_PROJECTS[1].id;
 
@@ -70,6 +72,7 @@ describe("useProjectStore", () => {
   });
 
   it("updates selection cleanly when removing the currently selected project", () => {
+    useProjectStore.getState().setProjects([...MOCK_PROJECTS]);
     const firstId = MOCK_PROJECTS[0].id;
     const secondId = MOCK_PROJECTS[1].id;
 
@@ -85,6 +88,7 @@ describe("useProjectStore", () => {
   });
 
   it("updates a project's name, path, and per-folder defaultIde override", () => {
+    useProjectStore.getState().setProjects([...MOCK_PROJECTS]);
     const targetId = MOCK_PROJECTS[0].id;
 
     useProjectStore.getState().updateProject(targetId, {
@@ -116,6 +120,7 @@ describe("useProjectStore", () => {
   });
 
   it("updates the global default IDE and supports project selection", () => {
+    useProjectStore.getState().setProjects([...MOCK_PROJECTS]);
     const thirdId = MOCK_PROJECTS[2].id;
 
     useProjectStore.getState().setDefaultIde("cursor");
@@ -160,6 +165,7 @@ describe("useProjectStore", () => {
 
     // Reset in-memory state to simulate a fresh app launch, then hydrate
     useProjectStore.getState().reset();
+    expect(useProjectStore.getState().projects).toHaveLength(0);
     expect(useProjectStore.getState().defaultIde).toBe("vscode");
 
     await useProjectStore.getState().hydrate();

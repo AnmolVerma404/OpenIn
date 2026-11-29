@@ -1,15 +1,14 @@
 import type { Project } from "@/types/project";
 
 /**
- * Initial mock workspace projects used during frontend development (Phases 2–3)
- * before persistent filesystem storage is wired up in Phase 4.
+ * Sample workspace fixtures used strictly in unit and integration tests.
+ * Never imported into production application code.
  */
 export const MOCK_PROJECTS: readonly Project[] = [
   {
     id: "proj-openin",
     name: "OpenIn",
     path: "/Users/dev/workspace/openin",
-    // Inherits the global default IDE (VS Code by default)
   },
   {
     id: "proj-api-gateway",
