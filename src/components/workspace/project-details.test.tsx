@@ -112,4 +112,20 @@ describe("ProjectDetails", () => {
     expect(updated?.name).toBe("Core Workspace");
     expect(updated?.path).toBe(first.path);
   });
+
+  it("pins and unpins the selected project from the details header", async () => {
+    const user = userEvent.setup();
+    renderDetails();
+
+    const first = MOCK_PROJECTS[0];
+    await user.click(screen.getByRole("button", { name: /pin project/i }));
+    expect(
+      useProjectStore.getState().projects.find((p) => p.id === first.id)?.pinned,
+    ).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: /unpin project/i }));
+    expect(
+      useProjectStore.getState().projects.find((p) => p.id === first.id)?.pinned,
+    ).toBeUndefined();
+  });
 });

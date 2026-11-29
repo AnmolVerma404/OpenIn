@@ -8,6 +8,8 @@ import {
   FolderGit2Icon,
   FolderPlusIcon,
   Loader2Icon,
+  PinIcon,
+  PinOffIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { pickProjectFolders } from "@/lib/folder-picker";
@@ -49,6 +51,7 @@ export function ProjectDetails() {
   const defaultIde = useProjectStore((state) => state.defaultIde);
   const addProject = useProjectStore((state) => state.addProject);
   const updateProject = useProjectStore((state) => state.updateProject);
+  const togglePinProject = useProjectStore((state) => state.togglePinProject);
 
   const handleAddFolder = async () => {
     const paths = await pickProjectFolders();
@@ -177,13 +180,38 @@ export function ProjectDetails() {
               <FolderGit2Icon className="size-6" aria-hidden="true" />
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <ProjectNameEditor
-                name={selectedProject.name}
-                path={selectedProject.path}
-                onRename={(nextName) =>
-                  updateProject(selectedProject.id, { name: nextName })
-                }
-              />
+              <div className="flex items-center justify-between gap-2">
+                <ProjectNameEditor
+                  name={selectedProject.name}
+                  path={selectedProject.path}
+                  onRename={(nextName) =>
+                    updateProject(selectedProject.id, { name: nextName })
+                  }
+                />
+                <Button
+                  type="button"
+                  variant={selectedProject.pinned ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-pressed={Boolean(selectedProject.pinned)}
+                  aria-label={
+                    selectedProject.pinned ? "Unpin project" : "Pin project"
+                  }
+                  onClick={() => togglePinProject(selectedProject.id)}
+                  className="shrink-0 gap-1.5 text-xs"
+                >
+                  {selectedProject.pinned ? (
+                    <>
+                      <PinOffIcon data-icon="inline-start" />
+                      Pinned
+                    </>
+                  ) : (
+                    <>
+                      <PinIcon data-icon="inline-start" />
+                      Pin
+                    </>
+                  )}
+                </Button>
+              </div>
               <p className="text-xs text-muted-foreground">
                 {isOverridden
                   ? `Custom editor override (${effectiveIde.name})`

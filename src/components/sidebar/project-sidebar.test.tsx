@@ -109,4 +109,30 @@ describe("ProjectSidebar", () => {
     expect(updated?.name).toBe("Gateway Service");
     expect(updated?.path).toBe(target.path);
   });
+
+  it("pins a project into a dedicated Pinned section and unpins it back", async () => {
+    const user = userEvent.setup();
+    renderSidebar();
+
+    const target = MOCK_PROJECTS[2];
+    expect(
+      screen.queryByRole("region", { name: /pinned projects/i }),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: `Pin ${target.name}` }),
+    );
+
+    const pinnedSection = screen.getByRole("region", {
+      name: /pinned projects/i,
+    });
+    expect(pinnedSection).toHaveTextContent(target.name);
+
+    await user.click(
+      screen.getByRole("button", { name: `Unpin ${target.name}` }),
+    );
+    expect(
+      screen.queryByRole("region", { name: /pinned projects/i }),
+    ).not.toBeInTheDocument();
+  });
 });
