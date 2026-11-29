@@ -46,9 +46,23 @@ Download the latest installer for your operating system from the [GitHub Release
 
 - **Windows:** `.exe` (NSIS installer, recommended) or `.msi`
 - **macOS:** `.dmg` (`aarch64` for Apple Silicon M1–M4, `x64` for Intel)
-- **Linux:** `.deb` or `.AppImage`
+- **Linux:** `.deb`, `.rpm`, or `.AppImage`
 
-> **Note on unsigned open-source builds:** Because binaries are not signed with paid Windows/Apple certificates yet, Windows may display a SmartScreen prompt (*More info → Run anyway*) and macOS may display a Gatekeeper prompt (*Right-click → Open*).
+### First-Run Notice (Unsigned Open-Source Builds)
+
+OpenIn is a free, open-source project and is **not yet signed or notarized** with paid Apple Developer ID or Windows code-signing certificates. Because of this, your OS may show a security prompt the first time you open it:
+
+- **macOS (Apple Silicon & Intel):**
+  If macOS displays *"OpenIn is damaged and can't be opened. You should move it to the Trash"*, the file is **not** damaged—macOS Gatekeeper flags unsigned apps downloaded from browsers.
+  1. Click **Cancel** on the dialog and drag `OpenIn.app` into `/Applications` (or `~/Applications` if you don't have admin privileges).
+  2. Open **Terminal** and clear the browser download quarantine flag for `OpenIn.app` only (this does **not** disable Gatekeeper or affect any other app):
+     ```bash
+     xattr -dr com.apple.quarantine /Applications/OpenIn.app
+     ```
+  3. Launch **OpenIn** normally.
+
+- **Windows:**
+  If Windows SmartScreen displays *"Windows protected your PC"*, click **More info** → **Run anyway** to proceed with installation.
 
 ## Tech Stack
 
@@ -93,3 +107,7 @@ npm run tauri build
 ## Contributing
 
 Contributions, bug reports, and feature requests are welcome! Please open an issue first to discuss any major changes, and ensure `npm test`, `npm run build`, and `cargo test --manifest-path src-tauri/Cargo.toml` pass before submitting a Pull Request.
+
+## License
+
+This project is licensed under the [MIT License](./LICENSE).
