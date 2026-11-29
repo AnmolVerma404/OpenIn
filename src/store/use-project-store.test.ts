@@ -147,4 +147,28 @@ describe("useProjectStore", () => {
     expect(state.projects[0].path).toBe("/srv/persisted-app");
     expect(state.selectedProjectId).toBe("persisted-1");
   });
+
+  it("persists changes and hydrates saved projects and defaultIde on startup", async () => {
+    useProjectStore.getState().setDefaultIde("cursor");
+    useProjectStore.getState().setProjects([
+      {
+        id: "saved-1",
+        name: "SavedRepo",
+        path: "D:\\Code\\SavedRepo",
+      },
+    ]);
+
+    // Reset in-memory state to simulate a fresh app launch, then hydrate
+    useProjectStore.getState().reset();
+    expect(useProjectStore.getState().defaultIde).toBe("vscode");
+
+    await useProjectStore.getState().hydrate();
+
+    const hydrated = useProjectStore.getState();
+    expect(hydrated.isHydrated).toBe(true);
+    expect(hydrated.defaultIde).toBe("cursor");
+    expect(hydrated.projects).toHaveLength(1);
+    expect(hydrated.projects[0].name).toBe("SavedRepo");
+    expect(hydrated.selectedProjectId).toBe("saved-1");
+  });
 });

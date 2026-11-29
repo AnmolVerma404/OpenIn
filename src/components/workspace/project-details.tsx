@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 import {
+  AlertCircleIcon,
   CheckIcon,
   ChevronDownIcon,
   CopyIcon,
   ExternalLinkIcon,
   FolderGit2Icon,
   FolderPlusIcon,
+  Loader2Icon,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { openProjectInIde } from "@/lib/tauri-launcher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +31,11 @@ import {
 } from "@/constants/ides";
 import { useProjectStore } from "@/store/use-project-store";
 
+interface LaunchFeedback {
+  kind: "success" | "error";
+  message: string;
+}
+
 /**
  * Main workspace detail pane showing the selected project's path,
  * per-folder IDE override control, and prominent editor launch action.
@@ -39,7 +48,10 @@ export function ProjectDetails() {
   const updateProject = useProjectStore((state) => state.updateProject);
 
   const [copiedPath, setCopiedPath] = useState(false);
-  const [launchNotice, setLaunchNotice] = useState<string | null>(null);
+  const [isLaunching, setIsLaunching] = useState(false);
+  const [launchFeedback, setLaunchFeedback] = useState<LaunchFeedback | null>(
+    null,
+  );
 
   const selectedProject =
     projects.find((project) => project.id === selectedProjectId) ?? null;
@@ -47,7 +59,7 @@ export function ProjectDetails() {
   // Reset transient feedback when switching projects.
   useEffect(() => {
     setCopiedPath(false);
-    setLaunchNotice(null);
+    setLaunchFeedback(null);
   }, [selectedProjectId]);
 
   const globalIdeDef = getIdeById(defaultIde);
@@ -100,10 +112,23 @@ export function ProjectDetails() {
   const effectiveIde = getIdeById(effectiveIdeId);
   const isOverridden = selectedProject.defaultIde !== undefined;
 
-  const handleOpenProject = () => {
-    setLaunchNotice(
-      `Ready to run "${effectiveIde.command} ${selectedProject.path}" (Tauri shell launch will be wired in Phase 4).`,
-    );
+  const handleOpenProject = async () => {
+    setIsLaunching(true);
+    setLaunchFeedback(null);
+    try {
+      const result = await openProjectInIde(selectedProject.path, effectiveIdeId);
+      setLaunchFeedback({ kind: "success", message: result.message });
+    } catch (error) {
+      setLaunchFeedback({
+        kind: "error",
+        message:
+          error instanceof Error
+            ? error.message
+            : `Could not open ${selectedProject.name} in ${effectiveIde.name}.`,
+      });
+    } finally {
+      setIsLaunching(false);
+    }
   };
 
   return (
@@ -179,10 +204,18 @@ export function ProjectDetails() {
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 size="lg"
+                disabled={isLaunching}
                 onClick={handleOpenProject}
                 className="h-11 flex-1 gap-2 text-sm font-medium"
               >
-                <ExternalLinkIcon data-icon="inline-start" />
+                {isLaunching ? (
+                  <Loader2Icon
+                    data-icon="inline-start"
+                    className="animate-spin"
+                  />
+                ) : (
+                  <ExternalLinkIcon data-icon="inline-start" />
+                )}
                 Open in {effectiveIde.name}
               </Button>
 
@@ -247,13 +280,21 @@ export function ProjectDetails() {
               </DropdownMenu>
             </div>
 
-            {launchNotice && (
-              <p
-                role="status"
-                className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground"
+            {launchFeedback && (
+              <div
+                role={launchFeedback.kind === "error" ? "alert" : "status"}
+                className={cn(
+                  "flex items-center gap-2 rounded-lg px-3 py-2 text-xs",
+                  launchFeedback.kind === "error"
+                    ? "border border-destructive/30 bg-destructive/10 text-destructive"
+                    : "bg-muted text-muted-foreground",
+                )}
               >
-                {launchNotice}
-              </p>
+                {launchFeedback.kind === "error" && (
+                  <AlertCircleIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span>{launchFeedback.message}</span>
+              </div>
             )}
           </div>
         </div>
