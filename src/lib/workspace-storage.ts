@@ -3,26 +3,84 @@ import { load, type Store } from "@tauri-apps/plugin-store";
 import {
   DEFAULT_GLOBAL_IDE,
   SUPPORTED_IDES,
+  isBuiltInIdeId,
   normalizeProjectPath,
+  validateIdeCommandInput,
 } from "@/constants/ides";
-import type { IdeId, Project } from "@/types/project";
+import type {
+  CustomIdeDefinition,
+  IdeId,
+  Project,
+} from "@/types/project";
 
 export interface PersistedWorkspace {
   projects: Project[];
   defaultIde: IdeId;
+  customIdes: CustomIdeDefinition[];
 }
 
 const TAURI_STORE_FILE = "workspace.json";
 const LOCAL_STORAGE_KEY = "openin-workspace";
-const VALID_IDE_IDS = new Set<string>(SUPPORTED_IDES.map((ide) => ide.id));
+const BUILT_IN_IDE_IDS = new Set<string>(SUPPORTED_IDES.map((ide) => ide.id));
 
 let cachedTauriStore: Promise<Store> | null = null;
 
-function isValidIdeId(value: unknown): value is IdeId {
-  return typeof value === "string" && VALID_IDE_IDS.has(value);
+function sanitizeCustomIde(raw: unknown): CustomIdeDefinition | null {
+  if (!raw || typeof raw !== "object") {
+    return null;
+  }
+
+  const candidate = raw as Record<string, unknown>;
+  if (
+    typeof candidate.id !== "string" ||
+    typeof candidate.name !== "string" ||
+    typeof candidate.command !== "string"
+  ) {
+    return null;
+  }
+
+  const id = candidate.id.trim();
+  const name = candidate.name.trim();
+  const command = candidate.command.trim();
+
+  if (!id || !name || isBuiltInIdeId(id) || validateIdeCommandInput(command) !== null) {
+    return null;
+  }
+
+  const customIde: CustomIdeDefinition = { id, name, command };
+  if (typeof candidate.macosAppName === "string") {
+    const macosAppName = candidate.macosAppName.trim();
+    if (macosAppName) {
+      customIde.macosAppName = macosAppName;
+    }
+  }
+
+  return customIde;
 }
 
-function sanitizeProject(raw: unknown): Project | null {
+function sanitizeCustomIdes(rawCustomIdes: unknown): CustomIdeDefinition[] {
+  if (!Array.isArray(rawCustomIdes)) {
+    return [];
+  }
+
+  const seenIds = new Set<string>();
+  const result: CustomIdeDefinition[] = [];
+
+  for (const item of rawCustomIdes) {
+    const sanitized = sanitizeCustomIde(item);
+    if (sanitized && !seenIds.has(sanitized.id)) {
+      seenIds.add(sanitized.id);
+      result.push(sanitized);
+    }
+  }
+
+  return result;
+}
+
+function sanitizeProject(
+  raw: unknown,
+  validIdeIds: ReadonlySet<string>,
+): Project | null {
   if (!raw || typeof raw !== "object") {
     return null;
   }
@@ -44,7 +102,10 @@ function sanitizeProject(raw: unknown): Project | null {
   }
 
   const project: Project = { id, name, path };
-  if (isValidIdeId(candidate.defaultIde)) {
+  if (
+    typeof candidate.defaultIde === "string" &&
+    validIdeIds.has(candidate.defaultIde)
+  ) {
     project.defaultIde = candidate.defaultIde;
   }
   if (candidate.pinned === true) {
@@ -57,20 +118,28 @@ function sanitizeProject(raw: unknown): Project | null {
 function sanitizeWorkspace(
   rawProjects: unknown,
   rawDefaultIde: unknown,
+  rawCustomIdes: unknown,
 ): PersistedWorkspace | null {
   if (!Array.isArray(rawProjects)) {
     return null;
   }
 
+  const customIdes = sanitizeCustomIdes(rawCustomIdes);
+  const validIdeIds = new Set<string>([
+    ...BUILT_IN_IDE_IDS,
+    ...customIdes.map((ide) => ide.id),
+  ]);
+
   const projects = rawProjects
-    .map(sanitizeProject)
+    .map((item) => sanitizeProject(item, validIdeIds))
     .filter((item): item is Project => item !== null);
 
-  const defaultIde = isValidIdeId(rawDefaultIde)
-    ? rawDefaultIde
-    : DEFAULT_GLOBAL_IDE;
+  const defaultIde =
+    typeof rawDefaultIde === "string" && validIdeIds.has(rawDefaultIde)
+      ? rawDefaultIde
+      : DEFAULT_GLOBAL_IDE;
 
-  return { projects, defaultIde };
+  return { projects, defaultIde, customIdes };
 }
 
 async function getTauriStore(): Promise<Store> {
@@ -94,7 +163,8 @@ export async function loadWorkspace(): Promise<PersistedWorkspace | null> {
       const store = await getTauriStore();
       const rawProjects = await store.get<unknown>("projects");
       const rawDefaultIde = await store.get<unknown>("defaultIde");
-      return sanitizeWorkspace(rawProjects, rawDefaultIde);
+      const rawCustomIdes = await store.get<unknown>("customIdes");
+      return sanitizeWorkspace(rawProjects, rawDefaultIde, rawCustomIdes);
     } catch {
       return null;
     }
@@ -112,16 +182,21 @@ export async function loadWorkspace(): Promise<PersistedWorkspace | null> {
     const parsed = JSON.parse(raw) as {
       projects?: unknown;
       defaultIde?: unknown;
+      customIdes?: unknown;
     };
-    return sanitizeWorkspace(parsed.projects, parsed.defaultIde);
+    return sanitizeWorkspace(
+      parsed.projects,
+      parsed.defaultIde,
+      parsed.customIdes,
+    );
   } catch {
     return null;
   }
 }
 
 /**
- * Persist workspace projects and global Default IDE to Tauri's `plugin-store`
- * (`workspace.json`) or `localStorage` in browser preview.
+ * Persist workspace projects, global Default IDE, and custom IDEs to Tauri's
+ * `plugin-store` (`workspace.json`) or `localStorage` in browser preview.
  */
 export async function saveWorkspace(
   workspace: PersistedWorkspace,
@@ -131,6 +206,7 @@ export async function saveWorkspace(
       const store = await getTauriStore();
       await store.set("projects", workspace.projects);
       await store.set("defaultIde", workspace.defaultIde);
+      await store.set("customIdes", workspace.customIdes);
       await store.save();
     } catch {
       // Ignore transient filesystem errors so UI state remains responsive.

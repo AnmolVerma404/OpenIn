@@ -1,8 +1,46 @@
 /**
- * Supported code editor / IDE identifiers.
- * Designed to be extensible across editors from day one while defaulting to VS Code.
+ * Built-in code editor / IDE identifiers supported out of the box.
  */
-export type IdeId = "vscode" | "cursor" | "webstorm" | "intellij" | "zed";
+export type BuiltInIdeId = "vscode" | "cursor" | "webstorm" | "intellij" | "zed";
+
+/**
+ * Supported code editor / IDE identifiers.
+ * Accepts built-in presets as well as user-defined custom IDE IDs (e.g. `custom-windsurf`).
+ */
+export type IdeId = BuiltInIdeId | (string & {});
+
+/**
+ * User-defined custom IDE configuration persisted in `workspace.json`.
+ */
+export interface CustomIdeDefinition {
+  /** Stable identifier prefixed with `custom-` (e.g. `custom-windsurf`). */
+  id: string;
+  /** Human-readable display name shown in the UI (e.g., `Windsurf`). */
+  name: string;
+  /** Executable name on PATH or absolute path (e.g., `windsurf`, `subl`). */
+  command: string;
+  /** Optional macOS `.app` bundle name used as an `open -a` fallback. */
+  macosAppName?: string;
+}
+
+/**
+ * Payload used when registering a new custom IDE.
+ */
+export interface NewCustomIdeInput {
+  /** Human-readable editor name. */
+  name: string;
+  /** CLI command name or absolute path to executable. */
+  command: string;
+  /** Optional macOS `.app` fallback name. */
+  macosAppName?: string;
+}
+
+/**
+ * Partial update payload for editing an existing custom IDE.
+ */
+export type CustomIdeUpdate = Partial<
+  Pick<CustomIdeDefinition, "name" | "command" | "macosAppName">
+>;
 
 /**
  * Metadata describing a supported IDE and the CLI executable used to launch it.
@@ -16,6 +54,10 @@ export interface IdeDefinition {
   command: string;
   /** Short description for settings and tooltips. */
   description: string;
+  /** True when registered by the user as a custom IDE. */
+  isCustom?: boolean;
+  /** Optional macOS `.app` bundle name for custom IDEs. */
+  macosAppName?: string;
 }
 
 /**
