@@ -35,6 +35,8 @@ describe("GitHub Actions workflows", () => {
     expect(content).toContain("npm test");
     expect(content).toContain("npm run build");
     expect(content).toContain("cargo test --manifest-path src-tauri/Cargo.toml");
+    expect(content).toContain("changelog-check:");
+    expect(content).toContain("CHANGELOG.md");
   });
 
   it("uses a unique non-.app Tauri bundle identifier for cross-platform releases", () => {

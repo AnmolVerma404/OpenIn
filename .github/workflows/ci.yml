@@ -52,3 +52,21 @@ jobs:
 
       - name: Run Rust unit tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
+
+  changelog-check:
+    name: Changelog Check
+    if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'skip-changelog')
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Verify CHANGELOG.md is updated
+        run: |
+          CHANGED_FILES=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+          if ! echo "$CHANGED_FILES" | grep -qx "CHANGELOG.md"; then
+            echo "::error::CHANGELOG.md was not updated in this pull request. Add an entry under '## [Unreleased]' or apply the 'skip-changelog' label for internal chores."
+            exit 1
+          fi
