@@ -140,7 +140,9 @@ export function ProjectDetails() {
   const effectiveCustomIde = customIdes.find(
     (ide) => ide.id === effectiveIdeId,
   );
-  const isOverridden = selectedProject.defaultIde !== undefined;
+  const isOverridden =
+    selectedProject.defaultIde !== undefined &&
+    effectiveIdeId === selectedProject.defaultIde;
 
   const handleOpenProject = async () => {
     setIsLaunching(true);

@@ -62,12 +62,21 @@ export function isBuiltInIdeId(id: string): id is BuiltInIdeId {
 
 /**
  * Validate a custom IDE CLI command before saving or passing it to the Rust backend.
- * Returns a human-readable error message when invalid, or `null` when valid.
+ * Strips matching outer double quotes (e.g. Windows "Copy as path") and returns a
+ * human-readable error message when invalid, or `null` when valid.
  */
 export function validateIdeCommandInput(rawCommand: string): string | null {
-  const trimmed = rawCommand.trim();
+  let trimmed = rawCommand.trim();
+  if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) {
+    trimmed = trimmed.slice(1, -1).trim();
+  }
+
   if (!trimmed) {
     return "CLI command cannot be empty.";
+  }
+
+  if (trimmed.includes('"') || trimmed.includes("'")) {
+    return "CLI command cannot contain quote characters.";
   }
 
   if (FORBIDDEN_COMMAND_CHARS.test(trimmed)) {

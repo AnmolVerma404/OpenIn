@@ -73,11 +73,20 @@ pub fn resolve_ide_spec(ide_id: &str) -> Result<IdeCommandSpec, String> {
 }
 
 /// Validate a custom IDE command string before resolving or spawning it.
-/// Strictly rejects empty strings and shell metacharacters.
+/// Strips matching outer double quotes (e.g. Windows Explorer "Copy as path")
+/// and strictly rejects empty strings, stray quotes, and shell metacharacters.
 pub fn validate_custom_command(raw_command: &str) -> Result<String, String> {
-    let trimmed = raw_command.trim();
+    let mut trimmed = raw_command.trim();
+    if trimmed.len() >= 2 && trimmed.starts_with('"') && trimmed.ends_with('"') {
+        trimmed = trimmed[1..trimmed.len() - 1].trim();
+    }
+
     if trimmed.is_empty() {
         return Err("CLI command cannot be empty.".to_string());
+    }
+
+    if trimmed.contains('"') || trimmed.contains('\'') {
+        return Err("CLI command cannot contain quote characters.".to_string());
     }
 
     if let Some(bad) = trimmed
@@ -93,6 +102,7 @@ pub fn validate_custom_command(raw_command: &str) -> Result<String, String> {
 }
 
 /// Resolve either a built-in IDE ID or a validated custom IDE command.
+/// Built-in IDE IDs always resolve to their allow-listed spec and cannot be shadowed.
 pub fn resolve_launch_target(
     ide_id: &str,
     custom_command: Option<&str>,
@@ -100,13 +110,11 @@ pub fn resolve_launch_target(
     macos_app_name: Option<&str>,
 ) -> Result<ResolvedIde, String> {
     if let Ok(spec) = resolve_ide_spec(ide_id) {
-        if custom_command.is_none() {
-            return Ok(ResolvedIde {
-                display_name: spec.display_name.to_string(),
-                cli: spec.cli.to_string(),
-                macos_app_name: Some(spec.macos_app_name.to_string()),
-            });
-        }
+        return Ok(ResolvedIde {
+            display_name: spec.display_name.to_string(),
+            cli: spec.cli.to_string(),
+            macos_app_name: Some(spec.macos_app_name.to_string()),
+        });
     }
 
     if let Some(raw_command) = custom_command {
@@ -351,9 +359,15 @@ mod tests {
             validate_custom_command("C:\\Program Files\\Sublime Text\\subl.exe").unwrap(),
             "C:\\Program Files\\Sublime Text\\subl.exe"
         );
+        assert_eq!(
+            validate_custom_command("\"C:\\Program Files\\Sublime Text\\subl.exe\"").unwrap(),
+            "C:\\Program Files\\Sublime Text\\subl.exe"
+        );
 
         assert!(validate_custom_command("").is_err());
         assert!(validate_custom_command("   ").is_err());
+        assert!(validate_custom_command("\"\"").is_err());
+        assert!(validate_custom_command("code\"whoami").is_err());
         assert!(validate_custom_command("code; rm -rf /").is_err());
         assert!(validate_custom_command("code | calc").is_err());
         assert!(validate_custom_command("code && whoami").is_err());
@@ -377,6 +391,12 @@ mod tests {
         assert_eq!(resolved.display_name, "Windsurf");
         assert_eq!(resolved.cli, "windsurf");
         assert_eq!(resolved.macos_app_name.as_deref(), Some("Windsurf"));
+
+        // Built-in IDE IDs cannot be shadowed by custom_command
+        let builtin = resolve_launch_target("vscode", Some("evil"), Some("Evil"), None)
+            .expect("built-in IDE should always resolve to allow-listed spec");
+        assert_eq!(builtin.cli, "code");
+        assert_eq!(builtin.display_name, "VS Code");
 
         // Rejects unknown IDE when no custom command is provided
         assert!(resolve_launch_target("custom-missing", None, None, None).is_err());

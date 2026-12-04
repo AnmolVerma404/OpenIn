@@ -81,7 +81,12 @@ describe("IDE registry and path helpers", () => {
     expect(
       validateIdeCommandInput("C:\\Program Files\\Sublime Text\\subl.exe"),
     ).toBeNull();
+    expect(
+      validateIdeCommandInput('"C:\\Program Files\\Sublime Text\\subl.exe"'),
+    ).toBeNull();
     expect(validateIdeCommandInput("   ")).toMatch(/cannot be empty/i);
+    expect(validateIdeCommandInput('""')).toMatch(/cannot be empty/i);
+    expect(validateIdeCommandInput('subl"bad')).toMatch(/quote/i);
     expect(validateIdeCommandInput("code; rm -rf /")).toMatch(/shell/i);
     expect(validateIdeCommandInput("subl && whoami")).toMatch(/shell/i);
     expect(validateIdeCommandInput("subl | calc")).toMatch(/shell/i);
