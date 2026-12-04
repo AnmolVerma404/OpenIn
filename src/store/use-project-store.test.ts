@@ -200,4 +200,78 @@ describe("useProjectStore", () => {
       useProjectStore.getState().projects.find((p) => p.id === targetId)?.pinned,
     ).toBeUndefined();
   });
+
+  it("supports custom IDE CRUD and persists custom IDEs across hydration", async () => {
+    const windsurf = useProjectStore.getState().addCustomIde({
+      name: "Windsurf",
+      command: "windsurf",
+      macosAppName: "Windsurf",
+    });
+
+    expect(windsurf).toEqual({
+      id: "custom-windsurf",
+      name: "Windsurf",
+      command: "windsurf",
+      macosAppName: "Windsurf",
+    });
+
+    useProjectStore.getState().updateCustomIde(windsurf.id, {
+      name: "Windsurf Next",
+      command: "windsurf-next",
+      macosAppName: "",
+    });
+
+    expect(useProjectStore.getState().customIdes).toEqual([
+      {
+        id: "custom-windsurf",
+        name: "Windsurf Next",
+        command: "windsurf-next",
+      },
+    ]);
+
+    useProjectStore.getState().reset();
+    await useProjectStore.getState().hydrate();
+    expect(useProjectStore.getState().customIdes).toEqual([
+      {
+        id: "custom-windsurf",
+        name: "Windsurf Next",
+        command: "windsurf-next",
+      },
+    ]);
+  });
+
+  it("falls back to global default when a deleted custom IDE was selected", () => {
+    const subl = useProjectStore.getState().addCustomIde({
+      name: "Sublime Text",
+      command: "subl",
+    });
+
+    useProjectStore.getState().setDefaultIde(subl.id);
+    const project = useProjectStore.getState().addProject({
+      name: "Notes",
+      path: "/Users/dev/notes",
+      defaultIde: subl.id,
+    });
+
+    useProjectStore.getState().removeCustomIde(subl.id);
+
+    const state = useProjectStore.getState();
+    expect(state.customIdes).toHaveLength(0);
+    expect(state.defaultIde).toBe("vscode");
+    expect(
+      state.projects.find((item) => item.id === project.id)?.defaultIde,
+    ).toBeUndefined();
+  });
+
+  it("rejects empty names or unsafe shell metacharacters when adding custom IDEs", () => {
+    expect(() =>
+      useProjectStore.getState().addCustomIde({ name: "  ", command: "subl" }),
+    ).toThrow(/name cannot be empty/i);
+
+    expect(() =>
+      useProjectStore
+        .getState()
+        .addCustomIde({ name: "Bad", command: "subl; rm -rf /" }),
+    ).toThrow(/shell/i);
+  });
 });

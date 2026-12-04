@@ -6,15 +6,23 @@ describe("workspace-storage", () => {
     expect(await loadWorkspace()).toBeNull();
   });
 
-  it("persists and reloads projects and defaultIde via localStorage fallback", async () => {
+  it("persists and reloads projects, defaultIde, and customIdes via localStorage fallback", async () => {
     await saveWorkspace({
-      defaultIde: "cursor",
+      defaultIde: "custom-windsurf",
+      customIdes: [
+        {
+          id: "custom-windsurf",
+          name: "Windsurf",
+          command: "windsurf",
+          macosAppName: "Windsurf",
+        },
+      ],
       projects: [
         {
           id: "p1",
           name: "OpenIn",
           path: "D:\\Code\\OpenIn\\",
-          defaultIde: "vscode",
+          defaultIde: "custom-windsurf",
           pinned: true,
         },
       ],
@@ -22,26 +30,41 @@ describe("workspace-storage", () => {
 
     const loaded = await loadWorkspace();
     expect(loaded).toEqual({
-      defaultIde: "cursor",
+      defaultIde: "custom-windsurf",
+      customIdes: [
+        {
+          id: "custom-windsurf",
+          name: "Windsurf",
+          command: "windsurf",
+          macosAppName: "Windsurf",
+        },
+      ],
       projects: [
         {
           id: "p1",
           name: "OpenIn",
           path: "D:\\Code\\OpenIn",
-          defaultIde: "vscode",
+          defaultIde: "custom-windsurf",
           pinned: true,
         },
       ],
     });
   });
 
-  it("sanitizes corrupted entries and invalid IDE identifiers", async () => {
+  it("sanitizes corrupted entries, unsafe custom commands, and invalid IDE identifiers", async () => {
     window.localStorage.setItem(
       "openin-workspace",
       JSON.stringify({
         defaultIde: "unknown-editor",
+        customIdes: [
+          { id: "custom-subl", name: "Sublime Text", command: "subl" },
+          { id: "custom-bad", name: "Bad", command: "subl; rm -rf /" },
+          { id: "vscode", name: "Shadow", command: "code" },
+          null,
+        ],
         projects: [
           { id: "valid", name: "App", path: "/srv/app/", defaultIde: "invalid" },
+          { id: "with-custom", name: "Web", path: "/srv/web", defaultIde: "custom-subl" },
           { id: "", name: "Bad", path: "/bad" },
           null,
         ],
@@ -51,7 +74,11 @@ describe("workspace-storage", () => {
     const loaded = await loadWorkspace();
     expect(loaded).toEqual({
       defaultIde: "vscode",
-      projects: [{ id: "valid", name: "App", path: "/srv/app" }],
+      customIdes: [{ id: "custom-subl", name: "Sublime Text", command: "subl" }],
+      projects: [
+        { id: "valid", name: "App", path: "/srv/app" },
+        { id: "with-custom", name: "Web", path: "/srv/web", defaultIde: "custom-subl" },
+      ],
     });
   });
 });

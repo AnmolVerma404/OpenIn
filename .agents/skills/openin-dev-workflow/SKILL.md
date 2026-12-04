@@ -31,6 +31,9 @@ Follow this step-by-step lifecycle whenever working on any individual feature, b
 2. Add or update tests for every change:
    - Frontend logic & UI: **Vitest + React Testing Library** (`*.test.ts` / `*.test.tsx`).
    - Rust backend (`src-tauri/`): **Rust unit tests** (`#[cfg(test)]`).
+3. **Update Documentation & Changelog (Required before Verification):**
+   - Always update `CHANGELOG.md` under `## [Unreleased]` describing what was added, changed, or fixed (linking the issue number, e.g., `(#21)`). On release version-bump PRs, move `## [Unreleased]` items into the new `## [x.y.z] - YYYY-MM-DD` section and update the compare links at the bottom. (CI enforces `CHANGELOG.md` updates on pull requests unless the `skip-changelog` label is applied for pure internal chores.)
+   - Update `README.md` whenever user-facing features, supported IDEs, shortcuts, CLI commands, or setup steps change.
 
 ## Step 4: Verify Locally Before Handing Off
 Run all relevant checks before asking the user to review:

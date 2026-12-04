@@ -2,11 +2,16 @@ import { create } from "zustand";
 import {
   DEFAULT_GLOBAL_IDE,
   extractFolderName,
+  generateCustomIdeId,
   normalizeProjectPath,
+  validateIdeCommandInput,
 } from "@/constants/ides";
 import { loadWorkspace, saveWorkspace } from "@/lib/workspace-storage";
 import type {
+  CustomIdeDefinition,
+  CustomIdeUpdate,
   IdeId,
+  NewCustomIdeInput,
   NewProjectInput,
   Project,
   ProjectUpdate,
@@ -19,10 +24,12 @@ export interface ProjectStoreState {
   selectedProjectId: string | null;
   /** Global default IDE applied to projects without a per-folder override. */
   defaultIde: IdeId;
+  /** User-defined custom IDEs persisted alongside projects. */
+  customIdes: CustomIdeDefinition[];
   /** Whether initial persisted workspace hydration has completed. */
   isHydrated: boolean;
 
-  /** Load persisted projects and default IDE from local storage on app startup. */
+  /** Load persisted projects, default IDE, and custom IDEs from local storage on startup. */
   hydrate: () => Promise<void>;
   /** Add a new project folder (or select the existing entry if the path is already tracked). */
   addProject: (input: NewProjectInput) => Project;
@@ -36,6 +43,12 @@ export interface ProjectStoreState {
   selectProject: (id: string | null) => void;
   /** Change the global default IDE. */
   setDefaultIde: (ide: IdeId) => void;
+  /** Register a new custom IDE definition. */
+  addCustomIde: (input: NewCustomIdeInput) => CustomIdeDefinition;
+  /** Update an existing custom IDE definition. */
+  updateCustomIde: (id: string, updates: CustomIdeUpdate) => void;
+  /** Delete a custom IDE and gracefully fall back any references to the global default. */
+  removeCustomIde: (id: string) => void;
   /** Replace the full project list (used when hydrating or resetting). */
   setProjects: (projects: Project[]) => void;
   /** Reset store state back to initial defaults (useful for tests). */
@@ -51,27 +64,31 @@ function generateProjectId(): string {
 
 function createInitialState(): Pick<
   ProjectStoreState,
-  "projects" | "selectedProjectId" | "defaultIde" | "isHydrated"
+  "projects" | "selectedProjectId" | "defaultIde" | "customIdes" | "isHydrated"
 > {
   return {
     projects: [],
     selectedProjectId: null,
     defaultIde: DEFAULT_GLOBAL_IDE,
+    customIdes: [],
     isHydrated: false,
   };
 }
 
-function persistCurrentState(state: Pick<ProjectStoreState, "projects" | "defaultIde">) {
+function persistCurrentState(
+  state: Pick<ProjectStoreState, "projects" | "defaultIde" | "customIdes">,
+) {
   void saveWorkspace({
     projects: state.projects,
     defaultIde: state.defaultIde,
+    customIdes: state.customIdes,
   });
 }
 
 /**
  * Global workspace store powered by Zustand.
  * Manages tracked project folders, active selection, global/per-folder IDE settings,
- * and automatic persistence via `workspace-storage`.
+ * custom IDEs, and automatic persistence via `workspace-storage`.
  */
 export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   ...createInitialState(),
@@ -86,6 +103,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
     set({
       projects: persisted.projects,
       defaultIde: persisted.defaultIde,
+      customIdes: persisted.customIdes,
       selectedProjectId: persisted.projects[0]?.id ?? null,
       isHydrated: true,
     });
@@ -121,6 +139,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       persistCurrentState({
         projects: nextProjects,
         defaultIde: state.defaultIde,
+        customIdes: state.customIdes,
       });
       return {
         projects: nextProjects,
@@ -150,6 +169,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       persistCurrentState({
         projects: nextProjects,
         defaultIde: state.defaultIde,
+        customIdes: state.customIdes,
       });
 
       return {
@@ -207,6 +227,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         persistCurrentState({
           projects: nextProjects,
           defaultIde: state.defaultIde,
+          customIdes: state.customIdes,
         });
       }
 
@@ -238,6 +259,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       persistCurrentState({
         projects: nextProjects,
         defaultIde: state.defaultIde,
+        customIdes: state.customIdes,
       });
 
       return { projects: nextProjects };
@@ -259,8 +281,132 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       persistCurrentState({
         projects: state.projects,
         defaultIde: ide,
+        customIdes: state.customIdes,
       });
       return { defaultIde: ide };
+    });
+  },
+
+  addCustomIde: (input) => {
+    const trimmedName = input.name.trim();
+    if (!trimmedName) {
+      throw new Error("Editor name cannot be empty.");
+    }
+
+    const commandError = validateIdeCommandInput(input.command);
+    if (commandError) {
+      throw new Error(commandError);
+    }
+
+    const trimmedCommand = input.command.trim();
+    const trimmedMacosApp = input.macosAppName?.trim();
+
+    const newIde: CustomIdeDefinition = {
+      id: generateCustomIdeId(
+        trimmedName,
+        get().customIdes.map((ide) => ide.id),
+      ),
+      name: trimmedName,
+      command: trimmedCommand,
+      ...(trimmedMacosApp ? { macosAppName: trimmedMacosApp } : {}),
+    };
+
+    set((state) => {
+      const nextCustomIdes = [...state.customIdes, newIde];
+      persistCurrentState({
+        projects: state.projects,
+        defaultIde: state.defaultIde,
+        customIdes: nextCustomIdes,
+      });
+      return { customIdes: nextCustomIdes };
+    });
+
+    return newIde;
+  },
+
+  updateCustomIde: (id, updates) => {
+    if (updates.name !== undefined && !updates.name.trim()) {
+      throw new Error("Editor name cannot be empty.");
+    }
+
+    if (updates.command !== undefined) {
+      const commandError = validateIdeCommandInput(updates.command);
+      if (commandError) {
+        throw new Error(commandError);
+      }
+    }
+
+    set((state) => {
+      let changed = false;
+      const nextCustomIdes = state.customIdes.map((ide) => {
+        if (ide.id !== id) {
+          return ide;
+        }
+        changed = true;
+
+        const updated: CustomIdeDefinition = {
+          ...ide,
+          name: updates.name !== undefined ? updates.name.trim() : ide.name,
+          command:
+            updates.command !== undefined ? updates.command.trim() : ide.command,
+        };
+
+        if ("macosAppName" in updates) {
+          const trimmedMacosApp = updates.macosAppName?.trim();
+          if (trimmedMacosApp) {
+            updated.macosAppName = trimmedMacosApp;
+          } else {
+            delete updated.macosAppName;
+          }
+        }
+
+        return updated;
+      });
+
+      if (!changed) {
+        return state;
+      }
+
+      persistCurrentState({
+        projects: state.projects,
+        defaultIde: state.defaultIde,
+        customIdes: nextCustomIdes,
+      });
+
+      return { customIdes: nextCustomIdes };
+    });
+  },
+
+  removeCustomIde: (id) => {
+    set((state) => {
+      const exists = state.customIdes.some((ide) => ide.id === id);
+      if (!exists) {
+        return state;
+      }
+
+      const nextCustomIdes = state.customIdes.filter((ide) => ide.id !== id);
+      const nextDefaultIde =
+        state.defaultIde === id ? DEFAULT_GLOBAL_IDE : state.defaultIde;
+      const nextProjects = state.projects.map((project) => {
+        if (project.defaultIde !== id) {
+          return project;
+        }
+        const cleaned = { ...project };
+        delete cleaned.defaultIde;
+        return cleaned;
+      });
+
+      persistCurrentState({
+        projects: nextProjects,
+        defaultIde: nextDefaultIde,
+        customIdes: nextCustomIdes,
+      });
+
+      return {
+        customIdes: nextCustomIdes,
+        defaultIde: nextDefaultIde,
+        projects: nextProjects,
+      };
     });
   },
 
@@ -276,6 +422,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       persistCurrentState({
         projects: normalized,
         defaultIde: state.defaultIde,
+        customIdes: state.customIdes,
       });
       return {
         projects: normalized,

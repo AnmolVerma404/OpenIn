@@ -29,6 +29,7 @@ import type { Project } from "@/types/project";
 export function ProjectSidebar() {
   const projects = useProjectStore((state) => state.projects);
   const selectedProjectId = useProjectStore((state) => state.selectedProjectId);
+  const customIdes = useProjectStore((state) => state.customIdes);
   const selectProject = useProjectStore((state) => state.selectProject);
   const addProject = useProjectStore((state) => state.addProject);
   const updateProject = useProjectStore((state) => state.updateProject);
@@ -88,7 +89,9 @@ export function ProjectSidebar() {
   const renderProjectRow = (project: Project) => {
     const isSelected = project.id === selectedProjectId;
     const isEditing = editingId === project.id;
-    const overrideIde = project.defaultIde ? getIdeById(project.defaultIde) : null;
+    const overrideIde = project.defaultIde
+      ? getIdeById(project.defaultIde, customIdes)
+      : null;
 
     if (isEditing) {
       const trimmedDraft = draftName.trim();

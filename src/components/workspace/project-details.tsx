@@ -10,6 +10,7 @@ import {
   Loader2Icon,
   PinIcon,
   PinOffIcon,
+  SlidersHorizontalIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { pickProjectFolders } from "@/lib/folder-picker";
@@ -27,6 +28,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import { useTheme } from "@/components/theme/theme-provider";
+import { ManageCustomIdesDialog } from "@/components/ide/manage-custom-ides-dialog";
 import { ProjectNameEditor } from "@/components/workspace/project-name-editor";
 import {
   SUPPORTED_IDES,
@@ -49,9 +51,12 @@ export function ProjectDetails() {
   const projects = useProjectStore((state) => state.projects);
   const selectedProjectId = useProjectStore((state) => state.selectedProjectId);
   const defaultIde = useProjectStore((state) => state.defaultIde);
+  const customIdes = useProjectStore((state) => state.customIdes);
   const addProject = useProjectStore((state) => state.addProject);
   const updateProject = useProjectStore((state) => state.updateProject);
   const togglePinProject = useProjectStore((state) => state.togglePinProject);
+
+  const [manageIdesOpen, setManageIdesOpen] = useState(false);
 
   const handleAddFolder = async () => {
     const paths = await pickProjectFolders();
@@ -75,7 +80,7 @@ export function ProjectDetails() {
     setLaunchFeedback(null);
   }, [selectedProjectId]);
 
-  const globalIdeDef = getIdeById(defaultIde);
+  const globalIdeDef = getIdeById(defaultIde, customIdes);
 
   const handleCopyPath = async (projectPath: string) => {
     try {
@@ -126,15 +131,28 @@ export function ProjectDetails() {
     );
   }
 
-  const effectiveIdeId = resolveProjectIde(selectedProject, defaultIde);
-  const effectiveIde = getIdeById(effectiveIdeId);
-  const isOverridden = selectedProject.defaultIde !== undefined;
+  const effectiveIdeId = resolveProjectIde(
+    selectedProject,
+    defaultIde,
+    customIdes,
+  );
+  const effectiveIde = getIdeById(effectiveIdeId, customIdes);
+  const effectiveCustomIde = customIdes.find(
+    (ide) => ide.id === effectiveIdeId,
+  );
+  const isOverridden =
+    selectedProject.defaultIde !== undefined &&
+    effectiveIdeId === selectedProject.defaultIde;
 
   const handleOpenProject = async () => {
     setIsLaunching(true);
     setLaunchFeedback(null);
     try {
-      const result = await openProjectInIde(selectedProject.path, effectiveIdeId);
+      const result = await openProjectInIde(
+        selectedProject.path,
+        effectiveIdeId,
+        effectiveCustomIde,
+      );
       setLaunchFeedback({ kind: "success", message: result.message });
     } catch (error) {
       setLaunchFeedback({
@@ -323,6 +341,39 @@ export function ProjectDetails() {
                       </DropdownMenuItem>
                     ))}
                   </DropdownMenuGroup>
+                  {customIdes.length > 0 && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuGroup>
+                        <DropdownMenuLabel>Custom IDEs</DropdownMenuLabel>
+                        {customIdes.map((ide) => (
+                          <DropdownMenuItem
+                            key={ide.id}
+                            onClick={() =>
+                              updateProject(selectedProject.id, {
+                                defaultIde: ide.id,
+                              })
+                            }
+                          >
+                            <span className="flex-1 truncate">{ide.name}</span>
+                            {selectedProject.defaultIde === ide.id && (
+                              <CheckIcon
+                                className="text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuGroup>
+                    </>
+                  )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem onClick={() => setManageIdesOpen(true)}>
+                      <SlidersHorizontalIcon aria-hidden="true" />
+                      <span>Manage Custom IDEs...</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
@@ -354,6 +405,11 @@ export function ProjectDetails() {
           </span>
         </div>
       </section>
+
+      <ManageCustomIdesDialog
+        open={manageIdesOpen}
+        onOpenChange={setManageIdesOpen}
+      />
     </main>
   );
 }
