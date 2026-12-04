@@ -6,10 +6,11 @@ A lightweight, cross-platform desktop workspace manager built with **Tauri v2**,
 
 ## Features
 
-- **Multi-IDE Support:** Built from day one to support **VS Code**, **Cursor**, **WebStorm**, **IntelliJ IDEA**, and **Zed**.
+- **Built-In & Custom IDE Support:** Includes presets for **VS Code**, **Cursor**, **WebStorm**, **IntelliJ IDEA**, and **Zed**, plus **Custom IDEs** (e.g., Windsurf, PyCharm, Sublime Text, Neovim) with live **Test Command** PATH verification and an OS-aware CLI discovery helper.
 - **Global Default & Per-Folder Overrides:** Set your preferred Default IDE globally in the sidebar footer, or override the editor on a per-folder basis.
-- **Drag-and-Drop Folder Adding:** Drag any folder from File Explorer, Finder, or your Linux file manager directly into OpenIn. Non-folder files are automatically rejected via native Rust `Path::is_dir()` validation.
-- **Persistent Local Workspace:** Your project list, per-folder editor overrides, and global Default IDE are saved locally via Tauri's `plugin-store` (`workspace.json`) and restored automatically on startup.
+- **Drag-and-Drop & Native Folder Picker:** Drag any folder from File Explorer, Finder, or your Linux file manager directly into OpenIn, or use the native OS **Add Folder** picker. Non-folder files are automatically rejected via Rust `Path::is_dir()` validation.
+- **Pin & Rename Projects:** Pin favorite folders to the top of the sidebar and customize project display names inline without touching the underlying folder path.
+- **Persistent Local Workspace:** Your project list, pinned status, per-folder editor overrides, custom IDEs, and global Default IDE are saved locally via Tauri's `plugin-store` (`workspace.json`) and restored automatically on startup.
 - **Native Light, Dark & System Theming:** Follows your OS color scheme by default with live updates and manual override support.
 
 ## How OpenIn Works
@@ -37,8 +38,9 @@ flowchart TD
 | **WebStorm** | `webstorm` | `open -a "WebStorm"` |
 | **IntelliJ IDEA** | `idea` | `open -a "IntelliJ IDEA"` |
 | **Zed** | `zed` | `open -a "Zed"` |
+| **Custom IDEs** | Any validated CLI / path | Optional macOS `.app` name |
 
-> **Tip:** Make sure your chosen editor's CLI (for example, `code` for VS Code) is available on your system `PATH`.
+> **Tip:** Open **Manage Custom IDEs...** from either the Global Default IDE menu or the Per-Folder Editor menu to add any editor, verify it with **Test Command**, or use the built-in **"Need help finding the command?"** helper. Make sure your chosen editor's CLI (for example, `code` for VS Code) is available on your system `PATH`.
 
 ## Installation
 
@@ -106,7 +108,7 @@ npm run tauri build
 
 ## Contributing
 
-Contributions, bug reports, and feature requests are welcome! Please open an issue first to discuss any major changes, and ensure `npm test`, `npm run build`, and `cargo test --manifest-path src-tauri/Cargo.toml` pass before submitting a Pull Request.
+Contributions, bug reports, and feature requests are welcome! Please open an issue first to discuss any major changes, update [`CHANGELOG.md`](./CHANGELOG.md) under `## [Unreleased]` (and `README.md` for user-facing changes), and ensure `npm test`, `npm run build`, and `cargo test --manifest-path src-tauri/Cargo.toml` pass before submitting a Pull Request.
 
 ## License
 

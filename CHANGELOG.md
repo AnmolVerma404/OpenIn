@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to **OpenIn** are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- **Custom IDEs & Smart CLI Discovery (#21):**
+  - Register, edit, and delete custom code editors (e.g., Windsurf, PyCharm, Sublime Text, Neovim) persisted in `workspace.json` and selectable as either the Global Default IDE or a per-folder override.
+  - Added Rust `check_ide_command` command and live **Test Command** button to verify executables on `PATH` or by absolute path while rejecting empty commands and shell metacharacters.
+  - Added an OS-aware **"Need help finding the command?"** helper card with one-click **Copy Prompt** and **Search Web** actions.
+  - Automatic fallback to the Global Default IDE / VS Code if a previously selected custom IDE is deleted.
+- **CI Changelog Check:** Pull requests targeting `main` now verify that `CHANGELOG.md` is updated (can be bypassed with the `skip-changelog` label for internal chores).
+
+## [0.2.0] - 2026-11-29
+
+### Added
+- Native OS folder picker dialog via the **Add Folder** button (#24).
+- Inline project display name renaming in both the details pane and sidebar without modifying filesystem paths (#25).
+- Pinning favorite project folders to a dedicated **Pinned** section at the top of the sidebar (#26).
+- MIT License and first-run installation instructions for unsigned macOS and Windows builds (#23).
+
+## [0.1.0] - 2026-11-29
+
+### Added
+- Initial cross-platform desktop release built with Tauri v2 (Rust), React 19, TypeScript, Tailwind CSS v4, shadcn/ui (Base UI), and Zustand.
+- Built-in multi-IDE support for VS Code, Cursor, WebStorm, IntelliJ IDEA, and Zed with Global Default IDE and per-folder overrides.
+- Global folder-only drag-and-drop validated via Rust `Path::is_dir()`.
+- Persistent local workspace storage (`workspace.json`) via `tauri-plugin-store`.
+- Native Light, Dark, and System theming.
+- Automated GitHub Actions CI and cross-platform release builds for Windows, macOS (Apple Silicon & Intel), and Linux.
+
+[Unreleased]: https://github.com/AnmolVerma404/OpenIn/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/AnmolVerma404/OpenIn/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/AnmolVerma404/OpenIn/releases/tag/v0.1.0
