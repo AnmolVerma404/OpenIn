@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Workspace Backup & Restore (#22):**
+  - Export and import your full OpenIn workspace (`projects`, `pinned` status, per-folder editor overrides, `defaultIde`, and `customIdes`) as a versioned portable JSON file (`openin-backup-YYYY-MM-DD.json`, `schemaVersion: 1`).
+  - Added native OS Save/Open file dialogs backed by safe Rust `.json`-only file commands (`export_workspace_file` and `import_workspace_file`) with a 5 MB size guard.
+  - Supports **Merge** (default: preserves existing entries and deduplicates by normalized folder path) and **Replace** modes, with clear confirmation and error feedback in the **Backup & Restore** dialog in the sidebar footer.
 - **Custom IDEs & Smart CLI Discovery (#21):**
   - Register, edit, and delete custom code editors (e.g., Windsurf, PyCharm, Sublime Text, Neovim) persisted in `workspace.json` and selectable as either the Global Default IDE or a per-folder override.
   - Added Rust `check_ide_command` command and live **Test Command** button to verify executables on `PATH` or by absolute path while rejecting empty commands and shell metacharacters.
