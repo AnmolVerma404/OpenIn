@@ -3,21 +3,24 @@ import { Button } from "@/components/ui/button";
 import { useFolderDrop } from "@/hooks/use-folder-drop";
 import { DropOverlay } from "@/components/layout/drop-overlay";
 import { ProjectSidebar } from "@/components/sidebar/project-sidebar";
+import { GroupDetails } from "@/components/workspace/group-details";
 import { ProjectDetails } from "@/components/workspace/project-details";
+import { useProjectStore } from "@/store/use-project-store";
 
 /**
  * Root desktop layout inspired by GitHub Desktop:
  * - Global OS folder drag-and-drop listener + visual drop overlay
- * - Left sidebar: workspace/folder navigation & app-level controls
- * - Right main pane: selected project details & editor launch actions
+ * - Left sidebar: workspace/folder & group navigation + app-level controls
+ * - Right main pane: selected project or workspace group details & launch actions
  */
 export function AppShell() {
   const { isDragging, dropError, clearDropError } = useFolderDrop();
+  const selectedGroupId = useProjectStore((state) => state.selectedGroupId);
 
   return (
     <div className="relative flex h-screen w-screen overflow-hidden bg-background text-foreground">
       <ProjectSidebar />
-      <ProjectDetails />
+      {selectedGroupId ? <GroupDetails /> : <ProjectDetails />}
       <DropOverlay visible={isDragging} />
 
       {dropError && (

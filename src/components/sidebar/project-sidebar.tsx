@@ -5,7 +5,9 @@ import {
   FolderIcon,
   FolderOpenIcon,
   FolderPlusIcon,
+  LayersIcon,
   PinIcon,
+  PlusIcon,
   XIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -17,6 +19,7 @@ import { Separator } from "@/components/ui/separator";
 import { OpenInLogo } from "@/components/brand/openin-logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { DefaultIdeSelector } from "@/components/ide/default-ide-selector";
+import { CreateGroupDialog } from "@/components/workspace/create-group-dialog";
 import { ProjectActionsMenu } from "@/components/workspace/project-actions-menu";
 import { WorkspaceBackupDialog } from "@/components/workspace/workspace-backup-dialog";
 import { getIdeById } from "@/constants/ides";
@@ -30,8 +33,11 @@ import type { Project } from "@/types/project";
 export function ProjectSidebar() {
   const projects = useProjectStore((state) => state.projects);
   const selectedProjectId = useProjectStore((state) => state.selectedProjectId);
+  const groups = useProjectStore((state) => state.groups);
+  const selectedGroupId = useProjectStore((state) => state.selectedGroupId);
   const customIdes = useProjectStore((state) => state.customIdes);
   const selectProject = useProjectStore((state) => state.selectProject);
+  const selectGroup = useProjectStore((state) => state.selectGroup);
   const addProject = useProjectStore((state) => state.addProject);
   const updateProject = useProjectStore((state) => state.updateProject);
   const togglePinProject = useProjectStore((state) => state.togglePinProject);
@@ -40,6 +46,7 @@ export function ProjectSidebar() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState("");
   const [backupOpen, setBackupOpen] = useState(false);
+  const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -242,6 +249,63 @@ export function ProjectSidebar() {
           </>
         ) : (
           <nav aria-label="Workspace projects" className="flex flex-col gap-3">
+            {/* Workspace Groups Section */}
+            <section aria-label="Workspace groups" className="flex flex-col gap-1">
+              <div className="flex items-center justify-between px-2 py-1">
+                <span className="flex items-center gap-1.5 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                  <LayersIcon className="size-3" aria-hidden="true" />
+                  Groups
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="Create workspace group"
+                  title="Create workspace group"
+                  onClick={() => setCreateGroupOpen(true)}
+                >
+                  <PlusIcon />
+                </Button>
+              </div>
+              {groups.length > 0 && (
+                <ul className="flex flex-col gap-1">
+                  {groups.map((group) => {
+                    const isSelected = group.id === selectedGroupId;
+                    return (
+                      <li key={group.id}>
+                        <button
+                          type="button"
+                          onClick={() => selectGroup(group.id)}
+                          aria-current={isSelected ? "true" : undefined}
+                          className={cn(
+                            "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+                            isSelected
+                              ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                              : "text-sidebar-foreground hover:bg-sidebar-accent/60",
+                          )}
+                        >
+                          <LayersIcon
+                            className={cn(
+                              "size-4 shrink-0",
+                              isSelected
+                                ? "text-sidebar-primary"
+                                : "text-muted-foreground",
+                            )}
+                            aria-hidden="true"
+                          />
+                          <span className="min-w-0 flex-1 truncate text-sm">
+                            {group.name}
+                          </span>
+                          <Badge variant="secondary" className="shrink-0">
+                            {group.projectIds.length}
+                          </Badge>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
             {pinnedProjects.length > 0 && (
               <section aria-label="Pinned projects" className="flex flex-col gap-1">
                 <div className="flex items-center justify-between px-2 py-1">
@@ -313,6 +377,10 @@ export function ProjectSidebar() {
       </footer>
 
       <WorkspaceBackupDialog open={backupOpen} onOpenChange={setBackupOpen} />
+      <CreateGroupDialog
+        open={createGroupOpen}
+        onOpenChange={setCreateGroupOpen}
+      />
     </aside>
   );
 }
