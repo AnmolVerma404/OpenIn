@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" fill="none">
+  <defs>
+    <!-- Obsidian-slate vertical background gradient -->
+    <linearGradient id="bgGrad" x1="512" y1="64" x2="512" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3F4756" />
+      <stop offset="48%" stop-color="#262B36" />
+      <stop offset="100%" stop-color="#171A22" />
+    </linearGradient>
+
+    <!-- Subtle top-lit metallic rim highlight -->
+    <linearGradient id="rimGrad" x1="512" y1="64" x2="512" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C8D2E3" stop-opacity="0.65" />
+      <stop offset="35%" stop-color="#8B96AA" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#6B7588" stop-opacity="0.22" />
+    </linearGradient>
+
+    <!-- Electric blue to vibrant cyan arrow gradient -->
+    <linearGradient id="arrowGrad" x1="440" y1="585" x2="770" y2="255" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1570FF" />
+      <stop offset="55%" stop-color="#0EA5FF" />
+      <stop offset="100%" stop-color="#00E5FF" />
+    </linearGradient>
+
+    <!-- Soft drop shadow for the folder & arrow -->
+    <filter id="glyphShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#090B10" flood-opacity="0.45" />
+    </filter>
+
+    <!-- Cutout mask separating the launch arrow cleanly from the white folder -->
+    <mask id="folderCutoutMask">
+      <rect x="0" y="0" width="1024" height="1024" fill="white" />
+      <!-- Thick diagonal trench around the arrow shaft & base -->
+      <path
+        d="M 465 559 L 690 334"
+        stroke="black"
+        stroke-width="156"
+        stroke-linecap="square"
+      />
+      <!-- Cutout behind the arrowhead (extends cleanly past the folder's right edge) -->
+      <polygon points="525,255 860,180 820,540" fill="black" />
+    </mask>
+  </defs>
+
+  <!-- Rounded macOS-style squircle container -->
+  <rect
+    x="64"
+    y="64"
+    width="896"
+    height="896"
+    rx="208"
+    ry="208"
+    fill="url(#bgGrad)"
+  />
+
+  <!-- Crisp outer bevel stroke -->
+  <rect
+    x="70"
+    y="70"
+    width="884"
+    height="884"
+    rx="202"
+    ry="202"
+    stroke="url(#rimGrad)"
+    stroke-width="12"
+  />
+
+  <!-- White developer folder silhouette with diagonal cutout notch -->
+  <g filter="url(#glyphShadow)">
+    <path
+      d="M 272 288
+         L 404 288
+         C 424 288 438 296 450 312
+         L 484 358
+         L 708 358
+         C 744 358 768 382 768 418
+         L 768 692
+         C 768 728 744 752 708 752
+         L 272 752
+         C 236 752 212 728 212 692
+         L 212 348
+         C 212 312 236 288 272 288 Z"
+      fill="#FFFFFF"
+      mask="url(#folderCutoutMask)"
+    />
+
+    <!-- Electric blue-to-cyan diagonal launch arrow -->
+    <path
+      d="M 476 548 L 672 352"
+      stroke="url(#arrowGrad)"
+      stroke-width="76"
+      stroke-linecap="butt"
+    />
+    <polygon
+      points="584,274 794,230 750,440"
+      fill="url(#arrowGrad)"
+    />
+  </g>
+</svg>
