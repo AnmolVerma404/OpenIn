@@ -352,4 +352,35 @@ describe("useProjectStore", () => {
     useProjectStore.getState().removeGroup(group.id);
     expect(useProjectStore.getState().groups).toHaveLength(0);
   });
+
+  it("supports moving and sharing projects across multiple groups and reordering", () => {
+    useProjectStore.getState().setProjects(MOCK_PROJECTS.slice(0, 3));
+    const [p1, p2, p3] = MOCK_PROJECTS.slice(0, 3).map((p) => p.id);
+
+    const g1 = useProjectStore.getState().addGroup({
+      name: "Group 1",
+      projectIds: [p1, p2],
+    });
+    const g2 = useProjectStore.getState().addGroup({
+      name: "Group 2",
+      projectIds: [p3],
+    });
+
+    // Copy/share p1 into g2 while keeping it in g1
+    useProjectStore.getState().moveProjectToGroup(p1, g2.id, g1.id, true);
+    expect(useProjectStore.getState().groups[0].projectIds).toEqual([p1, p2]);
+    expect(useProjectStore.getState().groups[1].projectIds).toEqual([p3, p1]);
+
+    // Move p2 from g1 into g2 (removes from g1)
+    useProjectStore.getState().moveProjectToGroup(p2, g2.id, g1.id, false);
+    expect(useProjectStore.getState().groups[0].projectIds).toEqual([p1]);
+    expect(useProjectStore.getState().groups[1].projectIds).toEqual([p3, p1, p2]);
+
+    // Reorder groups and projects
+    useProjectStore.getState().reorderGroups(g2.id, g1.id);
+    expect(useProjectStore.getState().groups.map((g) => g.id)).toEqual([g2.id, g1.id]);
+
+    useProjectStore.getState().reorderProjects(p3, p1);
+    expect(useProjectStore.getState().projects.map((p) => p.id)).toEqual([p3, p1, p2]);
+  });
 });

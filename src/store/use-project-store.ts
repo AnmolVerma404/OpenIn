@@ -64,6 +64,17 @@ export interface ProjectStoreState {
   addProjectToGroup: (groupId: string, projectId: string) => void;
   /** Remove a project ID from a workspace group. */
   removeProjectFromGroup: (groupId: string, projectId: string) => void;
+  /** Move (or copy when `copy=true`) a project into a target workspace group. */
+  moveProjectToGroup: (
+    projectId: string,
+    targetGroupId: string,
+    sourceGroupId?: string | null,
+    copy?: boolean,
+  ) => void;
+  /** Reorder a project folder to the position of another project folder. */
+  reorderProjects: (fromProjectId: string, toProjectId: string) => void;
+  /** Reorder a workspace group to the position of another workspace group. */
+  reorderGroups: (fromGroupId: string, toGroupId: string) => void;
   /** Select a workspace group by ID (or clear group selection with `null`). */
   selectGroup: (id: string | null) => void;
   /** Change the global default IDE. */
@@ -504,6 +515,116 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       if (!changed) {
         return state;
       }
+
+      persistCurrentState({
+        projects: state.projects,
+        defaultIde: state.defaultIde,
+        customIdes: state.customIdes,
+        groups: nextGroups,
+      });
+
+      return { groups: nextGroups };
+    });
+  },
+
+  moveProjectToGroup: (
+    projectId,
+    targetGroupId,
+    sourceGroupId = null,
+    copy = false,
+  ) => {
+    set((state) => {
+      if (!state.projects.some((p) => p.id === projectId)) {
+        return state;
+      }
+      if (!state.groups.some((g) => g.id === targetGroupId)) {
+        return state;
+      }
+
+      let changed = false;
+      const nextGroups = state.groups.map((group) => {
+        if (group.id === targetGroupId) {
+          if (group.projectIds.includes(projectId)) {
+            return group;
+          }
+          changed = true;
+          return { ...group, projectIds: [...group.projectIds, projectId] };
+        }
+
+        if (
+          !copy &&
+          sourceGroupId &&
+          group.id === sourceGroupId &&
+          sourceGroupId !== targetGroupId &&
+          group.projectIds.includes(projectId)
+        ) {
+          changed = true;
+          return {
+            ...group,
+            projectIds: group.projectIds.filter((pid) => pid !== projectId),
+          };
+        }
+
+        return group;
+      });
+
+      if (!changed) {
+        return state;
+      }
+
+      persistCurrentState({
+        projects: state.projects,
+        defaultIde: state.defaultIde,
+        customIdes: state.customIdes,
+        groups: nextGroups,
+      });
+
+      return { groups: nextGroups };
+    });
+  },
+
+  reorderProjects: (fromProjectId, toProjectId) => {
+    if (fromProjectId === toProjectId) {
+      return;
+    }
+
+    set((state) => {
+      const fromIndex = state.projects.findIndex((p) => p.id === fromProjectId);
+      const toIndex = state.projects.findIndex((p) => p.id === toProjectId);
+      if (fromIndex === -1 || toIndex === -1) {
+        return state;
+      }
+
+      const nextProjects = [...state.projects];
+      const [moved] = nextProjects.splice(fromIndex, 1);
+      nextProjects.splice(toIndex, 0, moved);
+
+      persistCurrentState({
+        projects: nextProjects,
+        defaultIde: state.defaultIde,
+        customIdes: state.customIdes,
+        groups: state.groups,
+      });
+
+      return { projects: nextProjects };
+    });
+  },
+
+  reorderGroups: (fromGroupId, toGroupId) => {
+    if (fromGroupId === toGroupId) {
+      return;
+    }
+
+    set((state) => {
+      const fromIndex = state.groups.findIndex((g) => g.id === fromGroupId);
+      const toIndex = state.groups.findIndex((g) => g.id === toGroupId);
+      if (fromIndex === -1 || toIndex === -1) {
+        return state;
+      }
+
+      const nextGroups = [...state.groups];
+      const [moved] = nextGroups.splice(fromIndex, 1);
+      nextGroups.splice(toIndex, 0, moved);
 
       persistCurrentState({
         projects: state.projects,

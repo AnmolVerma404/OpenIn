@@ -170,4 +170,37 @@ describe("ProjectSidebar", () => {
     );
     expect(useProjectStore.getState().groups).toHaveLength(0);
   });
+
+  it("renders groups as collapsible tree branches and allows sharing a project across groups", async () => {
+    const user = userEvent.setup();
+    const sharedProject = MOCK_PROJECTS[0];
+    const standaloneProject = MOCK_PROJECTS[2];
+
+    useProjectStore.getState().addGroup({
+      name: "Group 1",
+      projectIds: [sharedProject.id],
+    });
+    useProjectStore.getState().addGroup({
+      name: "Group 2",
+      projectIds: [sharedProject.id, MOCK_PROJECTS[1].id],
+    });
+
+    renderSidebar();
+
+    // Shared project appears nested inside both groups, while ungrouped project remains at root
+    const group1List = screen.getByRole("list", { name: "Group 1 folders" });
+    const group2List = screen.getByRole("list", { name: "Group 2 folders" });
+    expect(group1List).toHaveTextContent(sharedProject.name);
+    expect(group2List).toHaveTextContent(sharedProject.name);
+    expect(screen.getByText(standaloneProject.name)).toBeInTheDocument();
+
+    // Collapsing Group 1 hides its nested folders without affecting Group 2
+    await user.click(screen.getByRole("button", { name: "Collapse Group 1" }));
+    expect(
+      screen.queryByRole("list", { name: "Group 1 folders" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("list", { name: "Group 2 folders" }),
+    ).toBeInTheDocument();
+  });
 });
