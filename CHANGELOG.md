@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Workspace Groups / Launch Macros (#32):**
+  - Added `ProjectGroup` support so you can group related project folders (e.g., Frontend + API + Shared Libs) and launch all of them simultaneously with a single **Open All** click.
+  - Added a **Groups** section in the sidebar with a **Create Workspace Group** modal and a dedicated **Group Details** view for managing member folders, setting a group-level launch editor override (or opening each folder in its own editor), renaming, and deleting groups.
+  - Persisted `groups` in `workspace.json` and included them in portable JSON Backup & Restore (`schemaVersion: 1`) with automatic member cleanup when projects are removed.
 - **Overflow Action Menu & Open in File Explorer / Finder (#31):**
   - Added cross-platform `open_in_file_manager` Rust command (with `Path::is_dir()` validation) and OS-aware labels (*Open in File Explorer*, *Reveal in Finder*, *Open in File Manager*).
   - Consolidated secondary project actions in `ProjectSidebar` and `ProjectDetails` into a clean `...` overflow menu (*Open in File Explorer / Reveal in Finder*, *Copy Path*, *Pin / Unpin*, *Rename*, and *Remove*).
