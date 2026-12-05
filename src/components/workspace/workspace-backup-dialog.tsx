@@ -48,6 +48,7 @@ export function WorkspaceBackupDialog({
   onOpenChange,
 }: WorkspaceBackupDialogProps) {
   const projects = useProjectStore((state) => state.projects);
+  const groups = useProjectStore((state) => state.groups);
   const customIdes = useProjectStore((state) => state.customIdes);
   const defaultIde = useProjectStore((state) => state.defaultIde);
   const importWorkspace = useProjectStore((state) => state.importWorkspace);
@@ -72,6 +73,7 @@ export function WorkspaceBackupDialog({
         projects,
         defaultIde,
         customIdes,
+        groups,
       });
       const savedPath = await exportWorkspaceToFile(json);
       if (!savedPath) {

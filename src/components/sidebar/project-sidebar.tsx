@@ -1,46 +1,91 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import {
   CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
   DatabaseBackupIcon,
   FolderIcon,
   FolderOpenIcon,
   FolderPlusIcon,
+  LayersIcon,
   PinIcon,
+  PlusIcon,
   XIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { openFolderInFileManager } from "@/lib/file-manager";
 import { pickProjectFolders } from "@/lib/folder-picker";
+import { openGroupInIde } from "@/lib/tauri-launcher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { OpenInLogo } from "@/components/brand/openin-logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { DefaultIdeSelector } from "@/components/ide/default-ide-selector";
+import { CreateGroupDialog } from "@/components/workspace/create-group-dialog";
+import { GroupActionsMenu } from "@/components/workspace/group-actions-menu";
 import { ProjectActionsMenu } from "@/components/workspace/project-actions-menu";
 import { WorkspaceBackupDialog } from "@/components/workspace/workspace-backup-dialog";
 import { getIdeById } from "@/constants/ides";
 import { useProjectStore } from "@/store/use-project-store";
-import type { Project } from "@/types/project";
+import type { Project, ProjectGroup } from "@/types/project";
+
+type DragPayload =
+  | { kind: "project"; projectId: string; sourceGroupId: string | null }
+  | { kind: "group"; groupId: string };
+
+const SIDEBAR_DRAG_MIME = "application/x-openin-sidebar-item";
 
 /**
- * GitHub Desktop-inspired left sidebar listing tracked project folders,
- * supporting pinning, selection, inline rename, removal, and global theme/IDE configuration.
+ * GitHub Desktop-inspired left sidebar featuring a unified collapsible folder tree
+ * (Workspace Groups with nested folders + standalone folders), drag-to-group and
+ * drag-to-reorder support, pinning, inline rename, backup/restore, and global theme/IDE controls.
  */
 export function ProjectSidebar() {
   const projects = useProjectStore((state) => state.projects);
   const selectedProjectId = useProjectStore((state) => state.selectedProjectId);
+  const groups = useProjectStore((state) => state.groups);
+  const selectedGroupId = useProjectStore((state) => state.selectedGroupId);
+  const defaultIde = useProjectStore((state) => state.defaultIde);
   const customIdes = useProjectStore((state) => state.customIdes);
   const selectProject = useProjectStore((state) => state.selectProject);
+  const selectGroup = useProjectStore((state) => state.selectGroup);
   const addProject = useProjectStore((state) => state.addProject);
   const updateProject = useProjectStore((state) => state.updateProject);
   const togglePinProject = useProjectStore((state) => state.togglePinProject);
   const removeProject = useProjectStore((state) => state.removeProject);
+  const updateGroup = useProjectStore((state) => state.updateGroup);
+  const removeGroup = useProjectStore((state) => state.removeGroup);
+  const removeProjectFromGroup = useProjectStore(
+    (state) => state.removeProjectFromGroup,
+  );
+  const moveProjectToGroup = useProjectStore(
+    (state) => state.moveProjectToGroup,
+  );
+  const reorderProjects = useProjectStore((state) => state.reorderProjects);
+  const reorderGroups = useProjectStore((state) => state.reorderGroups);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState("");
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
+  const [draftGroupName, setDraftGroupName] = useState("");
+  const [collapsedGroupIds, setCollapsedGroupIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [dragPayload, setDragPayload] = useState<DragPayload | null>(null);
+  const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [createGroupOpen, setCreateGroupOpen] = useState(false);
+
   const inputRef = useRef<HTMLInputElement>(null);
+  const groupInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (editingId) {
@@ -48,6 +93,13 @@ export function ProjectSidebar() {
       inputRef.current?.select();
     }
   }, [editingId]);
+
+  useEffect(() => {
+    if (editingGroupId) {
+      groupInputRef.current?.focus();
+      groupInputRef.current?.select();
+    }
+  }, [editingGroupId]);
 
   const handleAddFolder = async () => {
     const paths = await pickProjectFolders();
@@ -66,7 +118,11 @@ export function ProjectSidebar() {
     setDraftName("");
   };
 
-  const handleRenameSubmit = (event: FormEvent, id: string, currentName: string) => {
+  const handleRenameSubmit = (
+    event: FormEvent,
+    id: string,
+    currentName: string,
+  ) => {
     event.preventDefault();
     const trimmed = draftName.trim();
     if (!trimmed) {
@@ -85,20 +141,163 @@ export function ProjectSidebar() {
     }
   };
 
-  const pinnedProjects = projects.filter((project) => project.pinned);
-  const unpinnedProjects = projects.filter((project) => !project.pinned);
+  const startEditingGroup = (id: string, currentName: string) => {
+    setEditingGroupId(id);
+    setDraftGroupName(currentName);
+  };
 
-  const renderProjectRow = (project: Project) => {
-    const isSelected = project.id === selectedProjectId;
-    const isEditing = editingId === project.id;
+  const cancelEditingGroup = () => {
+    setEditingGroupId(null);
+    setDraftGroupName("");
+  };
+
+  const handleGroupRenameSubmit = (
+    event: FormEvent,
+    id: string,
+    currentName: string,
+  ) => {
+    event.preventDefault();
+    const trimmed = draftGroupName.trim();
+    if (!trimmed) {
+      return;
+    }
+    if (trimmed !== currentName) {
+      updateGroup(id, { name: trimmed });
+    }
+    cancelEditingGroup();
+  };
+
+  const handleGroupRenameKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      cancelEditingGroup();
+    }
+  };
+
+  const toggleGroupCollapsed = (groupId: string) => {
+    setCollapsedGroupIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(groupId)) {
+        next.delete(groupId);
+      } else {
+        next.add(groupId);
+      }
+      return next;
+    });
+  };
+
+  const readDragPayload = (event: DragEvent): DragPayload | null => {
+    if (dragPayload) {
+      return dragPayload;
+    }
+    try {
+      const raw = event.dataTransfer.getData(SIDEBAR_DRAG_MIME);
+      return raw ? (JSON.parse(raw) as DragPayload) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const startDrag = (event: DragEvent, payload: DragPayload) => {
+    setDragPayload(payload);
+    event.dataTransfer.effectAllowed = "copyMove";
+    try {
+      event.dataTransfer.setData(SIDEBAR_DRAG_MIME, JSON.stringify(payload));
+    } catch {
+      // Ignore synthetic drag events in jsdom tests.
+    }
+  };
+
+  const clearDragState = () => {
+    setDragPayload(null);
+    setDropTargetKey(null);
+  };
+
+  const handleDropOnGroup = (event: DragEvent, targetGroupId: string) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const payload = readDragPayload(event);
+    clearDragState();
+    if (!payload) {
+      return;
+    }
+
+    if (payload.kind === "project") {
+      const copy = event.ctrlKey || event.altKey || event.metaKey;
+      moveProjectToGroup(
+        payload.projectId,
+        targetGroupId,
+        payload.sourceGroupId,
+        copy,
+      );
+      setCollapsedGroupIds((prev) => {
+        if (!prev.has(targetGroupId)) {
+          return prev;
+        }
+        const next = new Set(prev);
+        next.delete(targetGroupId);
+        return next;
+      });
+    } else if (payload.kind === "group") {
+      reorderGroups(payload.groupId, targetGroupId);
+    }
+  };
+
+  const handleDropOnStandaloneProject = (
+    event: DragEvent,
+    targetProjectId: string,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const payload = readDragPayload(event);
+    clearDragState();
+    if (!payload || payload.kind !== "project") {
+      return;
+    }
+
+    if (payload.sourceGroupId) {
+      removeProjectFromGroup(payload.sourceGroupId, payload.projectId);
+    }
+    reorderProjects(payload.projectId, targetProjectId);
+  };
+
+  const handleDropOnRootHeader = (event: DragEvent) => {
+    event.preventDefault();
+    const payload = readDragPayload(event);
+    clearDragState();
+    if (payload?.kind === "project" && payload.sourceGroupId) {
+      removeProjectFromGroup(payload.sourceGroupId, payload.projectId);
+    }
+  };
+
+  const groupedProjectIds = new Set<string>(
+    groups.flatMap((group) => group.projectIds),
+  );
+  const pinnedProjects = projects.filter((project) => project.pinned);
+  const standaloneProjects = projects.filter(
+    (project) => !project.pinned && !groupedProjectIds.has(project.id),
+  );
+
+  const renderProjectRow = (
+    project: Project,
+    sourceGroupId: string | null,
+  ) => {
+    const isSelected =
+      selectedGroupId === null && project.id === selectedProjectId;
+    const isEditing = editingId === project.id && sourceGroupId === null;
     const overrideIde = project.defaultIde
       ? getIdeById(project.defaultIde, customIdes)
       : null;
+    const rowKey = sourceGroupId
+      ? `${sourceGroupId}:${project.id}`
+      : project.id;
+    const isDropTarget =
+      sourceGroupId === null && dropTargetKey === `project:${project.id}`;
 
-    if (isEditing) {
+    if (isEditing || (editingId === project.id && sourceGroupId !== null)) {
       const trimmedDraft = draftName.trim();
       return (
-        <li key={project.id}>
+        <li key={rowKey}>
           <form
             onSubmit={(event) =>
               handleRenameSubmit(event, project.id, project.name)
@@ -140,13 +339,45 @@ export function ProjectSidebar() {
     }
 
     return (
-      <li key={project.id} className="group relative flex items-center">
+      <li
+        key={rowKey}
+        draggable
+        onDragStart={(event) =>
+          startDrag(event, {
+            kind: "project",
+            projectId: project.id,
+            sourceGroupId,
+          })
+        }
+        onDragEnd={clearDragState}
+        onDragOver={(event) => {
+          if (sourceGroupId === null && dragPayload?.kind === "project") {
+            event.preventDefault();
+            event.stopPropagation();
+            setDropTargetKey(`project:${project.id}`);
+          }
+        }}
+        onDragLeave={() => {
+          if (dropTargetKey === `project:${project.id}`) {
+            setDropTargetKey(null);
+          }
+        }}
+        onDrop={(event) => {
+          if (sourceGroupId === null) {
+            handleDropOnStandaloneProject(event, project.id);
+          }
+        }}
+        className={cn(
+          "group relative flex items-center rounded-lg",
+          isDropTarget && "ring-2 ring-sidebar-primary/60",
+        )}
+      >
         <button
           type="button"
           onClick={() => selectProject(project.id)}
           aria-current={isSelected ? "true" : undefined}
           className={cn(
-            "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 pr-9 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+            "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 pr-9 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
             isSelected
               ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
               : "text-sidebar-foreground hover:bg-sidebar-accent/60",
@@ -177,9 +408,7 @@ export function ProjectSidebar() {
           <ProjectActionsMenu
             project={project}
             onOpenInFileManager={() => {
-              void openFolderInFileManager(project.path).catch(() => {
-                // Non-blocking error; detailed feedback is shown in the details pane.
-              });
+              void openFolderInFileManager(project.path).catch(() => {});
             }}
             onCopyPath={() => {
               void navigator.clipboard?.writeText(project.path).catch(() => {});
@@ -189,6 +418,160 @@ export function ProjectSidebar() {
             onRemove={() => removeProject(project.id)}
           />
         </div>
+      </li>
+    );
+  };
+
+  const renderGroupBranch = (group: ProjectGroup) => {
+    const isSelected = group.id === selectedGroupId;
+    const isEditing = editingGroupId === group.id;
+    const isCollapsed = collapsedGroupIds.has(group.id);
+    const isDropTarget = dropTargetKey === `group:${group.id}`;
+
+    const memberProjects = group.projectIds
+      .map((pid) => projects.find((project) => project.id === pid))
+      .filter((project): project is Project => Boolean(project));
+
+    if (isEditing) {
+      const trimmedDraft = draftGroupName.trim();
+      return (
+        <li key={group.id}>
+          <form
+            onSubmit={(event) =>
+              handleGroupRenameSubmit(event, group.id, group.name)
+            }
+            className="flex items-center gap-1 rounded-lg bg-sidebar-accent px-2 py-1.5"
+          >
+            <input
+              ref={groupInputRef}
+              type="text"
+              value={draftGroupName}
+              onChange={(event) => setDraftGroupName(event.target.value)}
+              onKeyDown={handleGroupRenameKeyDown}
+              aria-label={`Edit name for group ${group.name}`}
+              className="h-6 min-w-0 flex-1 rounded-sm border border-input bg-background px-1.5 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+            />
+            <Button
+              type="submit"
+              variant="ghost"
+              size="icon-xs"
+              disabled={!trimmedDraft}
+              aria-label={`Save name for group ${group.name}`}
+              title="Save"
+            >
+              <CheckIcon />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={cancelEditingGroup}
+              aria-label={`Cancel rename for group ${group.name}`}
+              title="Cancel"
+            >
+              <XIcon />
+            </Button>
+          </form>
+        </li>
+      );
+    }
+
+    return (
+      <li key={group.id} className="flex flex-col">
+        <div
+          draggable
+          onDragStart={(event) =>
+            startDrag(event, { kind: "group", groupId: group.id })
+          }
+          onDragEnd={clearDragState}
+          onDragOver={(event) => {
+            if (dragPayload) {
+              event.preventDefault();
+              event.stopPropagation();
+              setDropTargetKey(`group:${group.id}`);
+            }
+          }}
+          onDragLeave={() => {
+            if (dropTargetKey === `group:${group.id}`) {
+              setDropTargetKey(null);
+            }
+          }}
+          onDrop={(event) => handleDropOnGroup(event, group.id)}
+          className={cn(
+            "group relative flex items-center rounded-lg transition-colors",
+            isSelected
+              ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+              : "text-sidebar-foreground hover:bg-sidebar-accent/60",
+            isDropTarget && "bg-sidebar-accent ring-2 ring-sidebar-primary/60",
+          )}
+        >
+          <button
+            type="button"
+            aria-label={
+              isCollapsed ? `Expand ${group.name}` : `Collapse ${group.name}`
+            }
+            aria-expanded={!isCollapsed}
+            onClick={(event) => {
+              event.stopPropagation();
+              toggleGroupCollapsed(group.id);
+            }}
+            className="ml-1 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          >
+            {isCollapsed ? (
+              <ChevronRightIcon className="size-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronDownIcon className="size-3.5" aria-hidden="true" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => selectGroup(group.id)}
+            aria-current={isSelected ? "true" : undefined}
+            className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-9 pl-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          >
+            <LayersIcon
+              className={cn(
+                "size-4 shrink-0",
+                isSelected ? "text-sidebar-primary" : "text-muted-foreground",
+              )}
+              aria-hidden="true"
+            />
+            <span className="min-w-0 flex-1 truncate text-sm">
+              {group.name}
+            </span>
+            <Badge variant="secondary" className="shrink-0">
+              {memberProjects.length}
+            </Badge>
+          </button>
+
+          <div className="absolute right-1.5 flex items-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 has-data-popup-open:opacity-100">
+            <GroupActionsMenu
+              group={group}
+              onOpenAll={() => {
+                void openGroupInIde(
+                  memberProjects,
+                  defaultIde,
+                  customIdes,
+                  group.defaultIde,
+                ).catch(() => {});
+              }}
+              onRename={() => startEditingGroup(group.id, group.name)}
+              onDelete={() => removeGroup(group.id)}
+            />
+          </div>
+        </div>
+
+        {!isCollapsed && memberProjects.length > 0 && (
+          <ul
+            aria-label={`${group.name} folders`}
+            className="mt-0.5 ml-4 flex flex-col gap-0.5 border-l border-sidebar-border pl-2"
+          >
+            {memberProjects.map((project) =>
+              renderProjectRow(project, group.id),
+            )}
+          </ul>
+        )}
       </li>
     );
   };
@@ -209,9 +592,9 @@ export function ProjectSidebar() {
 
       <Separator />
 
-      {/* Project List */}
+      {/* Unified Collapsible Project & Group Tree */}
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3">
-        {projects.length === 0 ? (
+        {projects.length === 0 && groups.length === 0 ? (
           <>
             <div className="flex items-center justify-between px-2 py-1">
               <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
@@ -243,36 +626,63 @@ export function ProjectSidebar() {
         ) : (
           <nav aria-label="Workspace projects" className="flex flex-col gap-3">
             {pinnedProjects.length > 0 && (
-              <section aria-label="Pinned projects" className="flex flex-col gap-1">
+              <section
+                aria-label="Pinned projects"
+                className="flex flex-col gap-1"
+              >
                 <div className="flex items-center justify-between px-2 py-1">
                   <span className="flex items-center gap-1.5 text-xs font-medium tracking-wider text-muted-foreground uppercase">
                     <PinIcon className="size-3" aria-hidden="true" />
                     Pinned
                   </span>
-                  {unpinnedProjects.length === 0 && (
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label="Add project folder"
-                      title="Add project folder"
-                      onClick={handleAddFolder}
-                    >
-                      <FolderPlusIcon />
-                    </Button>
-                  )}
                 </div>
-                <ul className="flex flex-col gap-1">
-                  {pinnedProjects.map(renderProjectRow)}
+                <ul className="flex flex-col gap-0.5">
+                  {pinnedProjects.map((project) =>
+                    renderProjectRow(project, null),
+                  )}
                 </ul>
               </section>
             )}
 
-            {unpinnedProjects.length > 0 && (
-              <section aria-label="All projects" className="flex flex-col gap-1">
-                <div className="flex items-center justify-between px-2 py-1">
-                  <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                    Projects
-                  </span>
+            <section
+              aria-label="All projects"
+              onDragOver={(event) => {
+                if (
+                  dragPayload?.kind === "project" &&
+                  dragPayload.sourceGroupId
+                ) {
+                  event.preventDefault();
+                  setDropTargetKey("root");
+                }
+              }}
+              onDragLeave={() => {
+                if (dropTargetKey === "root") {
+                  setDropTargetKey(null);
+                }
+              }}
+              onDrop={handleDropOnRootHeader}
+              className="flex flex-col gap-1"
+            >
+              <div
+                className={cn(
+                  "flex items-center justify-between rounded-md px-2 py-1 transition-colors",
+                  dropTargetKey === "root" &&
+                    "bg-sidebar-accent ring-1 ring-sidebar-primary/60",
+                )}
+              >
+                <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                  Projects
+                </span>
+                <div className="flex items-center gap-0.5">
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="Create workspace group"
+                    title="Create workspace group"
+                    onClick={() => setCreateGroupOpen(true)}
+                  >
+                    <PlusIcon />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon-xs"
@@ -283,11 +693,17 @@ export function ProjectSidebar() {
                     <FolderPlusIcon />
                   </Button>
                 </div>
-                <ul className="flex flex-col gap-1">
-                  {unpinnedProjects.map(renderProjectRow)}
+              </div>
+
+              {(groups.length > 0 || standaloneProjects.length > 0) && (
+                <ul className="flex flex-col gap-0.5">
+                  {groups.map(renderGroupBranch)}
+                  {standaloneProjects.map((project) =>
+                    renderProjectRow(project, null),
+                  )}
                 </ul>
-              </section>
-            )}
+              )}
+            </section>
           </nav>
         )}
       </div>
@@ -313,6 +729,10 @@ export function ProjectSidebar() {
       </footer>
 
       <WorkspaceBackupDialog open={backupOpen} onOpenChange={setBackupOpen} />
+      <CreateGroupDialog
+        open={createGroupOpen}
+        onOpenChange={setCreateGroupOpen}
+      />
     </aside>
   );
 }

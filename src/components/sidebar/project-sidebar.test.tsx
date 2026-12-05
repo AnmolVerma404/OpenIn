@@ -141,4 +141,66 @@ describe("ProjectSidebar", () => {
       screen.queryByRole("region", { name: /pinned projects/i }),
     ).not.toBeInTheDocument();
   });
+
+  it("renames and deletes a workspace group from the sidebar overflow menu", async () => {
+    const user = userEvent.setup();
+    useProjectStore.getState().addGroup({
+      name: "Core Apps",
+      projectIds: [MOCK_PROJECTS[0].id],
+    });
+    renderSidebar();
+
+    await user.click(
+      screen.getByRole("button", { name: "More actions for group Core Apps" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: /^rename$/i }));
+
+    const input = screen.getByRole("textbox", {
+      name: "Edit name for group Core Apps",
+    });
+    await user.clear(input);
+    await user.type(input, "Web Suite{Enter}");
+    expect(useProjectStore.getState().groups[0].name).toBe("Web Suite");
+
+    await user.click(
+      screen.getByRole("button", { name: "More actions for group Web Suite" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: /delete group/i }),
+    );
+    expect(useProjectStore.getState().groups).toHaveLength(0);
+  });
+
+  it("renders groups as collapsible tree branches and allows sharing a project across groups", async () => {
+    const user = userEvent.setup();
+    const sharedProject = MOCK_PROJECTS[0];
+    const standaloneProject = MOCK_PROJECTS[2];
+
+    useProjectStore.getState().addGroup({
+      name: "Group 1",
+      projectIds: [sharedProject.id],
+    });
+    useProjectStore.getState().addGroup({
+      name: "Group 2",
+      projectIds: [sharedProject.id, MOCK_PROJECTS[1].id],
+    });
+
+    renderSidebar();
+
+    // Shared project appears nested inside both groups, while ungrouped project remains at root
+    const group1List = screen.getByRole("list", { name: "Group 1 folders" });
+    const group2List = screen.getByRole("list", { name: "Group 2 folders" });
+    expect(group1List).toHaveTextContent(sharedProject.name);
+    expect(group2List).toHaveTextContent(sharedProject.name);
+    expect(screen.getByText(standaloneProject.name)).toBeInTheDocument();
+
+    // Collapsing Group 1 hides its nested folders without affecting Group 2
+    await user.click(screen.getByRole("button", { name: "Collapse Group 1" }));
+    expect(
+      screen.queryByRole("list", { name: "Group 1 folders" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("list", { name: "Group 2 folders" }),
+    ).toBeInTheDocument();
+  });
 });

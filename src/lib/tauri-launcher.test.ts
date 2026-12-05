@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as tauriCore from "@tauri-apps/api/core";
-import { openProjectInIde, testIdeCommand } from "./tauri-launcher";
+import { openGroupInIde, openProjectInIde, testIdeCommand } from "./tauri-launcher";
 
 vi.mock("@tauri-apps/api/core", () => ({
   isTauri: vi.fn(() => false),
@@ -120,5 +120,58 @@ describe("testIdeCommand", () => {
       ok: false,
       message: "Could not find 'missing' in your system PATH.",
     });
+  });
+});
+
+describe("openGroupInIde", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("launches every project in the group and aggregates partial failures", async () => {
+    vi.mocked(tauriCore.isTauri).mockReturnValue(true);
+    vi.mocked(tauriCore.invoke)
+      .mockResolvedValueOnce("Opened in VS Code")
+      .mockRejectedValueOnce("Folder does not exist: D:\\Code\\Missing");
+
+    const result = await openGroupInIde(
+      [
+        { id: "p1", name: "Frontend", path: "D:\\Code\\Frontend" },
+        { id: "p2", name: "Missing", path: "D:\\Code\\Missing", defaultIde: "cursor" },
+      ],
+      "vscode",
+      [],
+    );
+
+    expect(tauriCore.invoke).toHaveBeenCalledTimes(2);
+    expect(result.succeeded).toBe(1);
+    expect(result.total).toBe(2);
+    expect(result.failed).toEqual([
+      {
+        projectId: "p2",
+        projectName: "Missing",
+        error: "Folder does not exist: D:\\Code\\Missing",
+      },
+    ]);
+    expect(result.message).toContain("Opened 1 of 2 projects (1 failed: Missing)");
+  });
+
+  it("applies group IDE override when specified", async () => {
+    vi.mocked(tauriCore.isTauri).mockReturnValue(true);
+    vi.mocked(tauriCore.invoke).mockResolvedValue("Opened in Cursor");
+
+    const result = await openGroupInIde(
+      [{ id: "p1", name: "API", path: "D:\\Code\\API", defaultIde: "vscode" }],
+      "vscode",
+      [],
+      "cursor",
+    );
+
+    expect(tauriCore.invoke).toHaveBeenCalledWith("open_in_ide", {
+      path: "D:\\Code\\API",
+      ideId: "cursor",
+    });
+    expect(result.failed).toHaveLength(0);
+    expect(result.message).toBe("Opened 1 of 1 project in Cursor.");
   });
 });
