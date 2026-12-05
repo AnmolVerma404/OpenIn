@@ -41,14 +41,17 @@ describe("ProjectSidebar", () => {
     expect(useProjectStore.getState().selectedProjectId).toBe(secondProject.id);
   });
 
-  it("removes a project and shows empty state when all projects are removed", async () => {
+  it("removes a project via the overflow menu and shows empty state when empty", async () => {
     const user = userEvent.setup();
     useProjectStore.getState().setProjects([MOCK_PROJECTS[0]]);
     renderSidebar();
 
     await user.click(
-      screen.getByRole("button", { name: `Remove ${MOCK_PROJECTS[0].name}` }),
+      screen.getByRole("button", {
+        name: `More actions for ${MOCK_PROJECTS[0].name}`,
+      }),
     );
+    await user.click(await screen.findByRole("menuitem", { name: /^remove$/i }));
 
     expect(useProjectStore.getState().projects).toHaveLength(0);
     expect(screen.getByText(/no projects yet/i)).toBeInTheDocument();
@@ -88,14 +91,15 @@ describe("ProjectSidebar", () => {
     pickSpy.mockRestore();
   });
 
-  it("renames a project inline from the sidebar hover action", async () => {
+  it("renames a project inline from the sidebar overflow menu", async () => {
     const user = userEvent.setup();
     renderSidebar();
 
     const target = MOCK_PROJECTS[1];
     await user.click(
-      screen.getByRole("button", { name: `Rename ${target.name}` }),
+      screen.getByRole("button", { name: `More actions for ${target.name}` }),
     );
+    await user.click(await screen.findByRole("menuitem", { name: /^rename$/i }));
 
     const input = screen.getByRole("textbox", {
       name: `Edit name for ${target.name}`,
@@ -110,7 +114,7 @@ describe("ProjectSidebar", () => {
     expect(updated?.path).toBe(target.path);
   });
 
-  it("pins a project into a dedicated Pinned section and unpins it back", async () => {
+  it("pins a project into a dedicated Pinned section and unpins it via overflow menu", async () => {
     const user = userEvent.setup();
     renderSidebar();
 
@@ -120,8 +124,9 @@ describe("ProjectSidebar", () => {
     ).not.toBeInTheDocument();
 
     await user.click(
-      screen.getByRole("button", { name: `Pin ${target.name}` }),
+      screen.getByRole("button", { name: `More actions for ${target.name}` }),
     );
+    await user.click(await screen.findByRole("menuitem", { name: /^pin$/i }));
 
     const pinnedSection = screen.getByRole("region", {
       name: /pinned projects/i,
@@ -129,8 +134,9 @@ describe("ProjectSidebar", () => {
     expect(pinnedSection).toHaveTextContent(target.name);
 
     await user.click(
-      screen.getByRole("button", { name: `Unpin ${target.name}` }),
+      screen.getByRole("button", { name: `More actions for ${target.name}` }),
     );
+    await user.click(await screen.findByRole("menuitem", { name: /^unpin$/i }));
     expect(
       screen.queryByRole("region", { name: /pinned projects/i }),
     ).not.toBeInTheDocument();
