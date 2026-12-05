@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
 ### Added
 - **Workspace Backup & Restore (#22):**
   - Export and import your full OpenIn workspace (`projects`, `pinned` status, per-folder editor overrides, `defaultIde`, and `customIdes`) as a versioned portable JSON file (`openin-backup-YYYY-MM-DD.json`, `schemaVersion: 1`).
@@ -36,6 +38,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Native Light, Dark, and System theming.
 - Automated GitHub Actions CI and cross-platform release builds for Windows, macOS (Apple Silicon & Intel), and Linux.
 
-[Unreleased]: https://github.com/AnmolVerma404/OpenIn/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/AnmolVerma404/OpenIn/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/AnmolVerma404/OpenIn/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/AnmolVerma404/OpenIn/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/AnmolVerma404/OpenIn/releases/tag/v0.1.0
