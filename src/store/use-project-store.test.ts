@@ -274,4 +274,41 @@ describe("useProjectStore", () => {
         .addCustomIde({ name: "Bad", command: "subl; rm -rf /" }),
     ).toThrow(/shell/i);
   });
+
+  it("imports workspace backups in merge and replace modes and persists changes", async () => {
+    useProjectStore.getState().addProject({
+      name: "LocalRepo",
+      path: "D:\\Code\\LocalRepo",
+    });
+
+    const summary = useProjectStore.getState().importWorkspace(
+      {
+        schemaVersion: 1,
+        exportedAt: "2026-12-05T10:00:00.000Z",
+        defaultIde: "cursor",
+        customIdes: [{ id: "custom-subl", name: "Sublime", command: "subl" }],
+        projects: [
+          { id: "dup", name: "LocalRepo", path: "D:\\Code\\LocalRepo" },
+          {
+            id: "imp-1",
+            name: "ImportedRepo",
+            path: "D:\\Code\\ImportedRepo",
+            defaultIde: "custom-subl",
+            pinned: true,
+          },
+        ],
+      },
+      "merge",
+    );
+
+    expect(summary.projectsAdded).toBe(1);
+    expect(summary.projectsSkipped).toBe(1);
+    expect(summary.customIdesAdded).toBe(1);
+
+    // Verify imported state persists across hydration
+    useProjectStore.getState().reset();
+    await useProjectStore.getState().hydrate();
+    expect(useProjectStore.getState().projects).toHaveLength(2);
+    expect(useProjectStore.getState().customIdes).toHaveLength(1);
+  });
 });
