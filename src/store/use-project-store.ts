@@ -18,8 +18,11 @@ import type {
   CustomIdeUpdate,
   IdeId,
   NewCustomIdeInput,
+  NewProjectGroupInput,
   NewProjectInput,
   Project,
+  ProjectGroup,
+  ProjectGroupUpdate,
   ProjectUpdate,
 } from "@/types/project";
 
@@ -28,6 +31,10 @@ export interface ProjectStoreState {
   projects: Project[];
   /** Currently selected project ID in the sidebar, or `null` if none. */
   selectedProjectId: string | null;
+  /** Ordered list of Workspace Groups (launch macros). */
+  groups: ProjectGroup[];
+  /** Currently selected group ID in the sidebar, or `null` if viewing a project or welcome screen. */
+  selectedGroupId: string | null;
   /** Global default IDE applied to projects without a per-folder override. */
   defaultIde: IdeId;
   /** User-defined custom IDEs persisted alongside projects. */
@@ -35,11 +42,11 @@ export interface ProjectStoreState {
   /** Whether initial persisted workspace hydration has completed. */
   isHydrated: boolean;
 
-  /** Load persisted projects, default IDE, and custom IDEs from local storage on startup. */
+  /** Load persisted projects, groups, default IDE, and custom IDEs from local storage on startup. */
   hydrate: () => Promise<void>;
   /** Add a new project folder (or select the existing entry if the path is already tracked). */
   addProject: (input: NewProjectInput) => Project;
-  /** Remove a project by ID and update the active selection if needed. */
+  /** Remove a project by ID, pruning it from any workspace groups and updating selection. */
   removeProject: (id: string) => void;
   /** Update a project's metadata or per-folder IDE override. */
   updateProject: (id: string, updates: ProjectUpdate) => void;
@@ -47,6 +54,18 @@ export interface ProjectStoreState {
   togglePinProject: (id: string) => void;
   /** Select a project by ID (or clear selection with `null`). */
   selectProject: (id: string | null) => void;
+  /** Create a new workspace group and select it. */
+  addGroup: (input: NewProjectGroupInput) => ProjectGroup;
+  /** Update a workspace group's name, members, or IDE override. */
+  updateGroup: (id: string, updates: ProjectGroupUpdate) => void;
+  /** Delete a workspace group by ID. */
+  removeGroup: (id: string) => void;
+  /** Add a tracked project ID to a workspace group. */
+  addProjectToGroup: (groupId: string, projectId: string) => void;
+  /** Remove a project ID from a workspace group. */
+  removeProjectFromGroup: (groupId: string, projectId: string) => void;
+  /** Select a workspace group by ID (or clear group selection with `null`). */
+  selectGroup: (id: string | null) => void;
   /** Change the global default IDE. */
   setDefaultIde: (ide: IdeId) => void;
   /** Register a new custom IDE definition. */
@@ -73,13 +92,28 @@ function generateProjectId(): string {
   return `proj-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
+function generateGroupId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `group-${crypto.randomUUID()}`;
+  }
+  return `group-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
 function createInitialState(): Pick<
   ProjectStoreState,
-  "projects" | "selectedProjectId" | "defaultIde" | "customIdes" | "isHydrated"
+  | "projects"
+  | "selectedProjectId"
+  | "groups"
+  | "selectedGroupId"
+  | "defaultIde"
+  | "customIdes"
+  | "isHydrated"
 > {
   return {
     projects: [],
     selectedProjectId: null,
+    groups: [],
+    selectedGroupId: null,
     defaultIde: DEFAULT_GLOBAL_IDE,
     customIdes: [],
     isHydrated: false,
@@ -87,12 +121,16 @@ function createInitialState(): Pick<
 }
 
 function persistCurrentState(
-  state: Pick<ProjectStoreState, "projects" | "defaultIde" | "customIdes">,
+  state: Pick<
+    ProjectStoreState,
+    "projects" | "defaultIde" | "customIdes" | "groups"
+  >,
 ) {
   void saveWorkspace({
     projects: state.projects,
     defaultIde: state.defaultIde,
     customIdes: state.customIdes,
+    groups: state.groups,
   });
 }
 
@@ -113,9 +151,11 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
 
     set({
       projects: persisted.projects,
+      groups: persisted.groups ?? [],
       defaultIde: persisted.defaultIde,
       customIdes: persisted.customIdes,
       selectedProjectId: persisted.projects[0]?.id ?? null,
+      selectedGroupId: null,
       isHydrated: true,
     });
   },
@@ -133,7 +173,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         normalizedPath.toLowerCase(),
     );
     if (existing) {
-      set({ selectedProjectId: existing.id });
+      set({ selectedProjectId: existing.id, selectedGroupId: null });
       return existing;
     }
 
@@ -151,10 +191,12 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         projects: nextProjects,
         defaultIde: state.defaultIde,
         customIdes: state.customIdes,
+        groups: state.groups,
       });
       return {
         projects: nextProjects,
         selectedProjectId: newProject.id,
+        selectedGroupId: null,
       };
     });
 
@@ -169,6 +211,14 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       }
 
       const nextProjects = state.projects.filter((project) => project.id !== id);
+      const nextGroups = state.groups.map((group) =>
+        group.projectIds.includes(id)
+          ? {
+              ...group,
+              projectIds: group.projectIds.filter((pid) => pid !== id),
+            }
+          : group,
+      );
       let nextSelectedId = state.selectedProjectId;
 
       if (state.selectedProjectId === id) {
@@ -181,10 +231,12 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         projects: nextProjects,
         defaultIde: state.defaultIde,
         customIdes: state.customIdes,
+        groups: nextGroups,
       });
 
       return {
         projects: nextProjects,
+        groups: nextGroups,
         selectedProjectId: nextSelectedId,
       };
     });
@@ -239,6 +291,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
           projects: nextProjects,
           defaultIde: state.defaultIde,
           customIdes: state.customIdes,
+          groups: state.groups,
         });
       }
 
@@ -271,6 +324,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         projects: nextProjects,
         defaultIde: state.defaultIde,
         customIdes: state.customIdes,
+        groups: state.groups,
       });
 
       return { projects: nextProjects };
@@ -283,7 +337,192 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         return { selectedProjectId: null };
       }
       const exists = state.projects.some((project) => project.id === id);
-      return exists ? { selectedProjectId: id } : state;
+      return exists ? { selectedProjectId: id, selectedGroupId: null } : state;
+    });
+  },
+
+  addGroup: (input) => {
+    const trimmedName = input.name.trim();
+    if (!trimmedName) {
+      throw new Error("Group name cannot be empty.");
+    }
+
+    const validProjectIds = new Set(get().projects.map((p) => p.id));
+    const uniqueProjectIds = Array.from(
+      new Set((input.projectIds ?? []).filter((pid) => validProjectIds.has(pid))),
+    );
+
+    const newGroup: ProjectGroup = {
+      id: generateGroupId(),
+      name: trimmedName,
+      projectIds: uniqueProjectIds,
+      ...(input.defaultIde !== undefined ? { defaultIde: input.defaultIde } : {}),
+    };
+
+    set((state) => {
+      const nextGroups = [...state.groups, newGroup];
+      persistCurrentState({
+        projects: state.projects,
+        defaultIde: state.defaultIde,
+        customIdes: state.customIdes,
+        groups: nextGroups,
+      });
+      return {
+        groups: nextGroups,
+        selectedGroupId: newGroup.id,
+        selectedProjectId: null,
+      };
+    });
+
+    return newGroup;
+  },
+
+  updateGroup: (id, updates) => {
+    if (updates.name !== undefined && !updates.name.trim()) {
+      throw new Error("Group name cannot be empty.");
+    }
+
+    set((state) => {
+      let changed = false;
+      const validProjectIds = new Set(state.projects.map((p) => p.id));
+
+      const nextGroups = state.groups.map((group) => {
+        if (group.id !== id) {
+          return group;
+        }
+        changed = true;
+
+        const updated: ProjectGroup = {
+          ...group,
+          name: updates.name !== undefined ? updates.name.trim() : group.name,
+          projectIds:
+            updates.projectIds !== undefined
+              ? Array.from(
+                  new Set(
+                    updates.projectIds.filter((pid) => validProjectIds.has(pid)),
+                  ),
+                )
+              : group.projectIds,
+        };
+
+        if ("defaultIde" in updates) {
+          if (updates.defaultIde === undefined) {
+            delete updated.defaultIde;
+          } else {
+            updated.defaultIde = updates.defaultIde;
+          }
+        }
+
+        return updated;
+      });
+
+      if (!changed) {
+        return state;
+      }
+
+      persistCurrentState({
+        projects: state.projects,
+        defaultIde: state.defaultIde,
+        customIdes: state.customIdes,
+        groups: nextGroups,
+      });
+
+      return { groups: nextGroups };
+    });
+  },
+
+  removeGroup: (id) => {
+    set((state) => {
+      const exists = state.groups.some((group) => group.id === id);
+      if (!exists) {
+        return state;
+      }
+
+      const nextGroups = state.groups.filter((group) => group.id !== id);
+      const wasSelected = state.selectedGroupId === id;
+
+      persistCurrentState({
+        projects: state.projects,
+        defaultIde: state.defaultIde,
+        customIdes: state.customIdes,
+        groups: nextGroups,
+      });
+
+      return {
+        groups: nextGroups,
+        selectedGroupId: wasSelected ? null : state.selectedGroupId,
+        selectedProjectId: wasSelected
+          ? (state.projects[0]?.id ?? null)
+          : state.selectedProjectId,
+      };
+    });
+  },
+
+  addProjectToGroup: (groupId, projectId) => {
+    set((state) => {
+      if (!state.projects.some((p) => p.id === projectId)) {
+        return state;
+      }
+      let changed = false;
+      const nextGroups = state.groups.map((group) => {
+        if (group.id !== groupId || group.projectIds.includes(projectId)) {
+          return group;
+        }
+        changed = true;
+        return { ...group, projectIds: [...group.projectIds, projectId] };
+      });
+
+      if (!changed) {
+        return state;
+      }
+
+      persistCurrentState({
+        projects: state.projects,
+        defaultIde: state.defaultIde,
+        customIdes: state.customIdes,
+        groups: nextGroups,
+      });
+
+      return { groups: nextGroups };
+    });
+  },
+
+  removeProjectFromGroup: (groupId, projectId) => {
+    set((state) => {
+      let changed = false;
+      const nextGroups = state.groups.map((group) => {
+        if (group.id !== groupId || !group.projectIds.includes(projectId)) {
+          return group;
+        }
+        changed = true;
+        return {
+          ...group,
+          projectIds: group.projectIds.filter((pid) => pid !== projectId),
+        };
+      });
+
+      if (!changed) {
+        return state;
+      }
+
+      persistCurrentState({
+        projects: state.projects,
+        defaultIde: state.defaultIde,
+        customIdes: state.customIdes,
+        groups: nextGroups,
+      });
+
+      return { groups: nextGroups };
+    });
+  },
+
+  selectGroup: (id) => {
+    set((state) => {
+      if (id === null) {
+        return { selectedGroupId: null };
+      }
+      const exists = state.groups.some((group) => group.id === id);
+      return exists ? { selectedGroupId: id, selectedProjectId: null } : state;
     });
   },
 
@@ -293,6 +532,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         projects: state.projects,
         defaultIde: ide,
         customIdes: state.customIdes,
+        groups: state.groups,
       });
       return { defaultIde: ide };
     });
@@ -328,6 +568,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         projects: state.projects,
         defaultIde: state.defaultIde,
         customIdes: nextCustomIdes,
+        groups: state.groups,
       });
       return { customIdes: nextCustomIdes };
     });
@@ -382,6 +623,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         projects: state.projects,
         defaultIde: state.defaultIde,
         customIdes: nextCustomIdes,
+        groups: state.groups,
       });
 
       return { customIdes: nextCustomIdes };
@@ -406,17 +648,27 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         delete cleaned.defaultIde;
         return cleaned;
       });
+      const nextGroups = state.groups.map((group) => {
+        if (group.defaultIde !== id) {
+          return group;
+        }
+        const cleaned = { ...group };
+        delete cleaned.defaultIde;
+        return cleaned;
+      });
 
       persistCurrentState({
         projects: nextProjects,
         defaultIde: nextDefaultIde,
         customIdes: nextCustomIdes,
+        groups: nextGroups,
       });
 
       return {
         customIdes: nextCustomIdes,
         defaultIde: nextDefaultIde,
         projects: nextProjects,
+        groups: nextGroups,
       };
     });
   },
@@ -428,23 +680,37 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         projects: state.projects,
         defaultIde: state.defaultIde,
         customIdes: state.customIdes,
+        groups: state.groups,
       },
       backup,
       mode,
     );
 
-    const stillSelected = nextState.projects.some(
+    const nextGroups = nextState.groups ?? [];
+    const stillSelectedProject = nextState.projects.some(
       (project) => project.id === state.selectedProjectId,
     );
+    const stillSelectedGroup = nextGroups.some(
+      (group) => group.id === state.selectedGroupId,
+    );
 
-    persistCurrentState(nextState);
+    persistCurrentState({
+      projects: nextState.projects,
+      defaultIde: nextState.defaultIde,
+      customIdes: nextState.customIdes,
+      groups: nextGroups,
+    });
     set({
       projects: nextState.projects,
       defaultIde: nextState.defaultIde,
       customIdes: nextState.customIdes,
-      selectedProjectId: stillSelected
-        ? state.selectedProjectId
-        : (nextState.projects[0]?.id ?? null),
+      groups: nextGroups,
+      selectedGroupId: stillSelectedGroup ? state.selectedGroupId : null,
+      selectedProjectId: stillSelectedGroup
+        ? null
+        : stillSelectedProject
+          ? state.selectedProjectId
+          : (nextState.projects[0]?.id ?? null),
     });
 
     return summary;
@@ -456,6 +722,11 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         ...project,
         path: normalizeProjectPath(project.path),
       }));
+      const validIds = new Set(normalized.map((p) => p.id));
+      const nextGroups = state.groups.map((group) => ({
+        ...group,
+        projectIds: group.projectIds.filter((pid) => validIds.has(pid)),
+      }));
       const stillSelected = normalized.some(
         (project) => project.id === state.selectedProjectId,
       );
@@ -463,12 +734,16 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         projects: normalized,
         defaultIde: state.defaultIde,
         customIdes: state.customIdes,
+        groups: nextGroups,
       });
       return {
         projects: normalized,
-        selectedProjectId: stillSelected
-          ? state.selectedProjectId
-          : (normalized[0]?.id ?? null),
+        groups: nextGroups,
+        selectedProjectId: state.selectedGroupId
+          ? null
+          : stillSelected
+            ? state.selectedProjectId
+            : (normalized[0]?.id ?? null),
       };
     });
   },

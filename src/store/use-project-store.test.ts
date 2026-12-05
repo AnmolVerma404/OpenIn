@@ -297,6 +297,7 @@ describe("useProjectStore", () => {
             pinned: true,
           },
         ],
+        groups: [],
       },
       "merge",
     );
@@ -310,5 +311,45 @@ describe("useProjectStore", () => {
     await useProjectStore.getState().hydrate();
     expect(useProjectStore.getState().projects).toHaveLength(2);
     expect(useProjectStore.getState().customIdes).toHaveLength(1);
+  });
+
+  it("supports workspace group CRUD, member cleanup on project deletion, and persistence", async () => {
+    useProjectStore.getState().setProjects([...MOCK_PROJECTS]);
+    const p1 = MOCK_PROJECTS[0].id;
+    const p2 = MOCK_PROJECTS[1].id;
+
+    const group = useProjectStore.getState().addGroup({
+      name: "Full-Stack",
+      projectIds: [p1],
+    });
+    expect(useProjectStore.getState().selectedGroupId).toBe(group.id);
+    expect(useProjectStore.getState().selectedProjectId).toBeNull();
+
+    useProjectStore.getState().addProjectToGroup(group.id, p2);
+    expect(useProjectStore.getState().groups[0].projectIds).toEqual([p1, p2]);
+
+    // Deleting a project automatically prunes it from groups
+    useProjectStore.getState().removeProject(p1);
+    expect(useProjectStore.getState().groups[0].projectIds).toEqual([p2]);
+
+    useProjectStore.getState().updateGroup(group.id, {
+      name: "Backend Stack",
+      defaultIde: "cursor",
+    });
+
+    // Verify group persists across hydration
+    useProjectStore.getState().reset();
+    await useProjectStore.getState().hydrate();
+    expect(useProjectStore.getState().groups).toEqual([
+      {
+        id: group.id,
+        name: "Backend Stack",
+        projectIds: [p2],
+        defaultIde: "cursor",
+      },
+    ]);
+
+    useProjectStore.getState().removeGroup(group.id);
+    expect(useProjectStore.getState().groups).toHaveLength(0);
   });
 });

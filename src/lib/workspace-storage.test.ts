@@ -48,6 +48,7 @@ describe("workspace-storage", () => {
           pinned: true,
         },
       ],
+      groups: [],
     });
   });
 
@@ -79,6 +80,33 @@ describe("workspace-storage", () => {
         { id: "valid", name: "App", path: "/srv/app" },
         { id: "with-custom", name: "Web", path: "/srv/web", defaultIde: "custom-subl" },
       ],
+      groups: [],
     });
+  });
+
+  it("persists and sanitizes workspace groups, pruning unknown project IDs", async () => {
+    await saveWorkspace({
+      defaultIde: "vscode",
+      customIdes: [],
+      projects: [{ id: "p1", name: "API", path: "/srv/api" }],
+      groups: [
+        {
+          id: "g1",
+          name: "Core Stack",
+          projectIds: ["p1", "missing-id", "p1"],
+          defaultIde: "cursor",
+        },
+      ],
+    });
+
+    const loaded = await loadWorkspace();
+    expect(loaded?.groups).toEqual([
+      {
+        id: "g1",
+        name: "Core Stack",
+        projectIds: ["p1"],
+        defaultIde: "cursor",
+      },
+    ]);
   });
 });

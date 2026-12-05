@@ -11,12 +11,14 @@ import type {
   CustomIdeDefinition,
   IdeId,
   Project,
+  ProjectGroup,
 } from "@/types/project";
 
 export interface PersistedWorkspace {
   projects: Project[];
   defaultIde: IdeId;
   customIdes: CustomIdeDefinition[];
+  groups?: ProjectGroup[];
 }
 
 const TAURI_STORE_FILE = "workspace.json";
@@ -115,10 +117,81 @@ function sanitizeProject(
   return project;
 }
 
+function sanitizeGroup(
+  raw: unknown,
+  validProjectIds: ReadonlySet<string>,
+  validIdeIds: ReadonlySet<string>,
+): ProjectGroup | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return null;
+  }
+
+  const candidate = raw as Record<string, unknown>;
+  if (
+    typeof candidate.id !== "string" ||
+    typeof candidate.name !== "string" ||
+    !Array.isArray(candidate.projectIds)
+  ) {
+    return null;
+  }
+
+  const id = candidate.id.trim();
+  const name = candidate.name.trim();
+  if (!id || !name) {
+    return null;
+  }
+
+  const seenProjectIds = new Set<string>();
+  const projectIds: string[] = [];
+  for (const rawPid of candidate.projectIds) {
+    if (
+      typeof rawPid === "string" &&
+      validProjectIds.has(rawPid) &&
+      !seenProjectIds.has(rawPid)
+    ) {
+      seenProjectIds.add(rawPid);
+      projectIds.push(rawPid);
+    }
+  }
+
+  const group: ProjectGroup = { id, name, projectIds };
+  if (
+    typeof candidate.defaultIde === "string" &&
+    validIdeIds.has(candidate.defaultIde)
+  ) {
+    group.defaultIde = candidate.defaultIde;
+  }
+
+  return group;
+}
+
+function sanitizeGroups(
+  rawGroups: unknown,
+  validProjectIds: ReadonlySet<string>,
+  validIdeIds: ReadonlySet<string>,
+): ProjectGroup[] {
+  if (!Array.isArray(rawGroups)) {
+    return [];
+  }
+
+  const seenIds = new Set<string>();
+  const result: ProjectGroup[] = [];
+  for (const item of rawGroups) {
+    const sanitized = sanitizeGroup(item, validProjectIds, validIdeIds);
+    if (sanitized && !seenIds.has(sanitized.id)) {
+      seenIds.add(sanitized.id);
+      result.push(sanitized);
+    }
+  }
+
+  return result;
+}
+
 function sanitizeWorkspace(
   rawProjects: unknown,
   rawDefaultIde: unknown,
   rawCustomIdes: unknown,
+  rawGroups: unknown,
 ): PersistedWorkspace | null {
   if (!Array.isArray(rawProjects)) {
     return null;
@@ -134,12 +207,15 @@ function sanitizeWorkspace(
     .map((item) => sanitizeProject(item, validIdeIds))
     .filter((item): item is Project => item !== null);
 
+  const validProjectIds = new Set<string>(projects.map((p) => p.id));
+  const groups = sanitizeGroups(rawGroups, validProjectIds, validIdeIds);
+
   const defaultIde =
     typeof rawDefaultIde === "string" && validIdeIds.has(rawDefaultIde)
       ? rawDefaultIde
       : DEFAULT_GLOBAL_IDE;
 
-  return { projects, defaultIde, customIdes };
+  return { projects, defaultIde, customIdes, groups };
 }
 
 async function getTauriStore(): Promise<Store> {
@@ -164,7 +240,13 @@ export async function loadWorkspace(): Promise<PersistedWorkspace | null> {
       const rawProjects = await store.get<unknown>("projects");
       const rawDefaultIde = await store.get<unknown>("defaultIde");
       const rawCustomIdes = await store.get<unknown>("customIdes");
-      return sanitizeWorkspace(rawProjects, rawDefaultIde, rawCustomIdes);
+      const rawGroups = await store.get<unknown>("groups");
+      return sanitizeWorkspace(
+        rawProjects,
+        rawDefaultIde,
+        rawCustomIdes,
+        rawGroups,
+      );
     } catch {
       return null;
     }
@@ -183,11 +265,13 @@ export async function loadWorkspace(): Promise<PersistedWorkspace | null> {
       projects?: unknown;
       defaultIde?: unknown;
       customIdes?: unknown;
+      groups?: unknown;
     };
     return sanitizeWorkspace(
       parsed.projects,
       parsed.defaultIde,
       parsed.customIdes,
+      parsed.groups,
     );
   } catch {
     return null;
@@ -207,6 +291,7 @@ export async function saveWorkspace(
       await store.set("projects", workspace.projects);
       await store.set("defaultIde", workspace.defaultIde);
       await store.set("customIdes", workspace.customIdes);
+      await store.set("groups", workspace.groups ?? []);
       await store.save();
     } catch {
       // Ignore transient filesystem errors so UI state remains responsive.

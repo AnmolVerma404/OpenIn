@@ -76,6 +76,7 @@ describe("workspace-backup", () => {
           defaultIde: "custom-windsurf",
         },
       ],
+      groups: [],
     });
   });
 
@@ -161,6 +162,9 @@ describe("workspace-backup", () => {
       customIdesAdded: 1,
       customIdesSkipped: 0,
       totalCustomIdes: 2,
+      groupsAdded: 0,
+      groupsSkipped: 0,
+      totalGroups: 0,
     });
     expect(formatImportSummaryMessage(summary)).toBe(
       "Imported 1 project and 1 custom IDE (1 duplicate folder skipped).",
@@ -191,5 +195,39 @@ describe("workspace-backup", () => {
     expect(formatImportSummaryMessage(summary)).toBe(
       "Replaced workspace with 2 projects and 1 custom IDE.",
     );
+  });
+
+  it("preserves workspace groups during backup round-trip and merge remapping", () => {
+    const withGroups: WorkspaceBackupState = {
+      ...SAMPLE_STATE,
+      groups: [
+        {
+          id: "g1",
+          name: "Full Stack",
+          projectIds: ["p1", "p2"],
+          defaultIde: "cursor",
+        },
+      ],
+    };
+
+    const parsed = parseWorkspaceBackup(serializeWorkspaceBackup(withGroups));
+    expect(parsed.groups).toEqual(withGroups.groups);
+
+    const current: WorkspaceBackupState = {
+      defaultIde: "vscode",
+      customIdes: [],
+      projects: [
+        { id: "local-p1", name: "Payments", path: "D:\\Code\\payments-api" },
+      ],
+      groups: [],
+    };
+
+    const { nextState, summary } = applyWorkspaceBackup(
+      current,
+      parsed,
+      "merge",
+    );
+    expect(summary.groupsAdded).toBe(1);
+    expect(nextState.groups?.[0].projectIds).toEqual(["local-p1", "p2"]);
   });
 });

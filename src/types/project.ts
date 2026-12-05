@@ -99,3 +99,40 @@ export interface NewProjectInput {
 export type ProjectUpdate = Partial<
   Pick<Project, "name" | "path" | "defaultIde" | "pinned">
 >;
+
+/**
+ * A named collection of project folders that can be launched simultaneously ("Open All").
+ */
+export interface ProjectGroup {
+  /** Unique stable identifier for the workspace group. */
+  id: string;
+  /** Human-readable display name (e.g., "Full-Stack App", "Payments Platform"). */
+  name: string;
+  /** Ordered list of member `Project.id` references belonging to this group. */
+  projectIds: string[];
+  /**
+   * Optional group-level IDE override applied when launching the group.
+   * When omitted (`undefined`), each member folder launches in its own resolved IDE.
+   */
+  defaultIde?: IdeId;
+}
+
+/**
+ * Payload used when creating a new workspace group.
+ */
+export interface NewProjectGroupInput {
+  /** Display name for the group. */
+  name: string;
+  /** Initial member project IDs (defaults to empty). */
+  projectIds?: string[];
+  /** Optional group-level IDE override. */
+  defaultIde?: IdeId;
+}
+
+/**
+ * Partial update payload for modifying an existing workspace group.
+ * Passing `{ defaultIde: undefined }` reverts to launching each folder in its own editor.
+ */
+export type ProjectGroupUpdate = Partial<
+  Pick<ProjectGroup, "name" | "projectIds" | "defaultIde">
+>;

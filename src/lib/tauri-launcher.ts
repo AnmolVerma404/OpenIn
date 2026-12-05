@@ -1,6 +1,10 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { getIdeById, validateIdeCommandInput } from "@/constants/ides";
-import type { CustomIdeDefinition, IdeId } from "@/types/project";
+import {
+  getIdeById,
+  resolveProjectIde,
+  validateIdeCommandInput,
+} from "@/constants/ides";
+import type { CustomIdeDefinition, IdeId, Project } from "@/types/project";
 
 export interface LaunchResult {
   /** "launched" when executed via the Tauri Rust backend; "preview" in browser dev mode. */
@@ -13,6 +17,20 @@ export interface CommandCheckResult {
   /** Whether the executable was found on PATH (or passed validation in preview mode). */
   ok: boolean;
   /** Human-readable status message for the Test Command button. */
+  message: string;
+}
+
+export interface GroupLaunchFailure {
+  projectId: string;
+  projectName: string;
+  error: string;
+}
+
+export interface GroupLaunchResult {
+  total: number;
+  succeeded: number;
+  failed: GroupLaunchFailure[];
+  mode: "launched" | "preview";
   message: string;
 }
 
@@ -103,4 +121,78 @@ export async function testIdeCommand(
       ),
     };
   }
+}
+
+/**
+ * Launch every project folder in a workspace group simultaneously, using either
+ * the group's chosen `ideOverride` or each project's own resolved IDE.
+ * Aggregates per-folder successes and failures so one missing folder never blocks the rest.
+ */
+export async function openGroupInIde(
+  projects: readonly Project[],
+  globalDefaultIde: IdeId,
+  customIdes: readonly CustomIdeDefinition[] = [],
+  ideOverride?: IdeId,
+): Promise<GroupLaunchResult> {
+  const mode: "launched" | "preview" = isTauri() ? "launched" : "preview";
+  if (projects.length === 0) {
+    return {
+      total: 0,
+      succeeded: 0,
+      failed: [],
+      mode,
+      message: "Add at least one project folder to this group before launching.",
+    };
+  }
+
+  const results = await Promise.allSettled(
+    projects.map((project) => {
+      const targetIdeId =
+        ideOverride ?? resolveProjectIde(project, globalDefaultIde, customIdes);
+      const targetCustomIde = customIdes.find((ide) => ide.id === targetIdeId);
+      return openProjectInIde(project.path, targetIdeId, targetCustomIde);
+    }),
+  );
+
+  const failed: GroupLaunchFailure[] = [];
+  let succeeded = 0;
+
+  results.forEach((result, index) => {
+    const project = projects[index];
+    if (result.status === "fulfilled") {
+      succeeded += 1;
+    } else {
+      failed.push({
+        projectId: project.id,
+        projectName: project.name,
+        error: formatErrorDetail(
+          result.reason,
+          `Failed to launch ${project.name}.`,
+        ),
+      });
+    }
+  });
+
+  const total = projects.length;
+  const projectWord = total === 1 ? "project" : "projects";
+  const targetLabel = ideOverride
+    ? getIdeById(ideOverride, customIdes).name
+    : "their configured editors";
+  const prefix = mode === "preview" ? "Preview mode: would open" : "Opened";
+
+  let message: string;
+  if (failed.length === 0) {
+    message = `${prefix} ${succeeded} of ${total} ${projectWord} in ${targetLabel}.`;
+  } else {
+    const failedNames = failed.map((item) => item.projectName).join(", ");
+    message = `${prefix} ${succeeded} of ${total} ${projectWord} (${failed.length} failed: ${failedNames}).`;
+  }
+
+  return {
+    total,
+    succeeded,
+    failed,
+    mode,
+    message,
+  };
 }
