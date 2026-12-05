@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/logo-master.png" alt="OpenIn Logo" width="96" height="96" />
+</p>
+
 # OpenIn
 
 A lightweight, cross-platform desktop workspace manager built with **Tauri v2**, **React**, **TypeScript**, **Tailwind CSS v4**, and **shadcn/ui**. Organize your developer project folders in a clean GitHub Desktop-inspired interface and launch any project directly in your preferred code editor.

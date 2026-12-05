@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Custom OpenIn App Logo & Cross-Platform Icons (#30):**
+  - Designed the custom "Launch Folder" OpenIn brand mark (`docs/assets/logo.svg` and `docs/assets/logo-master.png`).
+  - Generated native Windows (`.ico` + MSIX Square logos), macOS (`.icns`), and Linux (`.png`) platform icon assets under `src-tauri/icons/`.
+  - Integrated the custom `<OpenInLogo />` brand mark into the sidebar header, browser favicon (`public/favicon.svg`), and `README.md`.
+
 ## [0.3.0] - 2026-12-05
 
 ### Added
