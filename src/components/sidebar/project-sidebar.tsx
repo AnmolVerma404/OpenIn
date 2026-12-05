@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   CheckIcon,
+  DatabaseBackupIcon,
   FolderIcon,
   FolderOpenIcon,
   FolderPlusIcon,
@@ -18,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { DefaultIdeSelector } from "@/components/ide/default-ide-selector";
+import { WorkspaceBackupDialog } from "@/components/workspace/workspace-backup-dialog";
 import { getIdeById } from "@/constants/ides";
 import { useProjectStore } from "@/store/use-project-store";
 import type { Project } from "@/types/project";
@@ -38,6 +40,7 @@ export function ProjectSidebar() {
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState("");
+  const [backupOpen, setBackupOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -323,11 +326,25 @@ export function ProjectSidebar() {
 
       <Separator />
 
-      {/* Sidebar Footer: Theme Switcher & Global Default IDE */}
+      {/* Sidebar Footer: Theme Switcher, Backup/Restore & Global Default IDE */}
       <footer className="flex h-12 shrink-0 items-center justify-between gap-2 px-3">
-        <ThemeToggle />
+        <div className="flex items-center gap-1">
+          <ThemeToggle />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Backup and restore workspace"
+            title="Backup & Restore Workspace"
+            onClick={() => setBackupOpen(true)}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <DatabaseBackupIcon />
+          </Button>
+        </div>
         <DefaultIdeSelector />
       </footer>
+
+      <WorkspaceBackupDialog open={backupOpen} onOpenChange={setBackupOpen} />
     </aside>
   );
 }
