@@ -11,6 +11,7 @@ A lightweight, cross-platform desktop workspace manager built with **Tauri v2**,
 - **Drag-and-Drop & Native Folder Picker:** Drag any folder from File Explorer, Finder, or your Linux file manager directly into OpenIn, or use the native OS **Add Folder** picker. Non-folder files are automatically rejected via Rust `Path::is_dir()` validation.
 - **Pin & Rename Projects:** Pin favorite folders to the top of the sidebar and customize project display names inline without touching the underlying folder path.
 - **Persistent Local Workspace:** Your project list, pinned status, per-folder editor overrides, custom IDEs, and global Default IDE are saved locally via Tauri's `plugin-store` (`workspace.json`) and restored automatically on startup.
+- **Portable JSON Backup & Restore:** Export your entire workspace configuration (`openin-backup-YYYY-MM-DD.json`) and restore it on the same or a new machine using **Merge** (deduplicated) or **Replace** mode from the sidebar footer.
 - **Native Light, Dark & System Theming:** Follows your OS color scheme by default with live updates and manual override support.
 
 ## How OpenIn Works

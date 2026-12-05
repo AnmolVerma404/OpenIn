@@ -6,6 +6,12 @@ import {
   normalizeProjectPath,
   validateIdeCommandInput,
 } from "@/constants/ides";
+import {
+  applyWorkspaceBackup,
+  type ImportMode,
+  type WorkspaceBackupFile,
+  type WorkspaceImportSummary,
+} from "@/lib/workspace-backup";
 import { loadWorkspace, saveWorkspace } from "@/lib/workspace-storage";
 import type {
   CustomIdeDefinition,
@@ -49,6 +55,11 @@ export interface ProjectStoreState {
   updateCustomIde: (id: string, updates: CustomIdeUpdate) => void;
   /** Delete a custom IDE and gracefully fall back any references to the global default. */
   removeCustomIde: (id: string) => void;
+  /** Import a validated workspace backup in either `merge` or `replace` mode. */
+  importWorkspace: (
+    backup: WorkspaceBackupFile,
+    mode: ImportMode,
+  ) => WorkspaceImportSummary;
   /** Replace the full project list (used when hydrating or resetting). */
   setProjects: (projects: Project[]) => void;
   /** Reset store state back to initial defaults (useful for tests). */
@@ -408,6 +419,35 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         projects: nextProjects,
       };
     });
+  },
+
+  importWorkspace: (backup, mode) => {
+    const state = get();
+    const { nextState, summary } = applyWorkspaceBackup(
+      {
+        projects: state.projects,
+        defaultIde: state.defaultIde,
+        customIdes: state.customIdes,
+      },
+      backup,
+      mode,
+    );
+
+    const stillSelected = nextState.projects.some(
+      (project) => project.id === state.selectedProjectId,
+    );
+
+    persistCurrentState(nextState);
+    set({
+      projects: nextState.projects,
+      defaultIde: nextState.defaultIde,
+      customIdes: nextState.customIdes,
+      selectedProjectId: stillSelected
+        ? state.selectedProjectId
+        : (nextState.projects[0]?.id ?? null),
+    });
+
+    return summary;
   },
 
   setProjects: (projects) => {

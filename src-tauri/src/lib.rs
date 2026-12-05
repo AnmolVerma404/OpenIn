@@ -1,3 +1,4 @@
+mod backup;
 mod launcher;
 
 /// Filters a list of dropped filesystem paths, keeping only existing directories.
@@ -30,6 +31,18 @@ async fn check_ide_command(command: String) -> Result<String, String> {
     launcher::check_ide_command(&command)
 }
 
+/// Writes a validated JSON workspace backup to the user-selected `.json` file.
+#[tauri::command]
+async fn export_workspace_file(path: String, contents: String) -> Result<(), String> {
+    backup::write_backup_file(&path, &contents)
+}
+
+/// Reads a user-selected `.json` workspace backup file.
+#[tauri::command]
+async fn import_workspace_file(path: String) -> Result<String, String> {
+    backup::read_backup_file(&path)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -39,7 +52,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             filter_directory_paths,
             open_in_ide,
-            check_ide_command
+            check_ide_command,
+            export_workspace_file,
+            import_workspace_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
