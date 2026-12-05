@@ -10,6 +10,8 @@ interface ProjectNameEditorProps {
   path: string;
   /** Callback invoked with the trimmed non-empty display name on save. */
   onRename: (nextName: string) => void;
+  /** Optional counter incremented by external callers (e.g. overflow menu) to enter edit mode. */
+  editTrigger?: number;
 }
 
 /**
@@ -21,6 +23,7 @@ export function ProjectNameEditor({
   name,
   path,
   onRename,
+  editTrigger = 0,
 }: ProjectNameEditorProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [draftName, setDraftName] = useState(name);
@@ -35,6 +38,13 @@ export function ProjectNameEditor({
     setIsEditing(false);
     setDraftName(name);
   }, [name, path]);
+
+  useEffect(() => {
+    if (editTrigger > 0) {
+      setDraftName(name);
+      setIsEditing(true);
+    }
+  }, [editTrigger, name]);
 
   useEffect(() => {
     if (isEditing) {

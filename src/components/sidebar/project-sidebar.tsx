@@ -5,13 +5,11 @@ import {
   FolderIcon,
   FolderOpenIcon,
   FolderPlusIcon,
-  PencilIcon,
   PinIcon,
-  PinOffIcon,
-  Trash2Icon,
   XIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { openFolderInFileManager } from "@/lib/file-manager";
 import { pickProjectFolders } from "@/lib/folder-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +17,7 @@ import { Separator } from "@/components/ui/separator";
 import { OpenInLogo } from "@/components/brand/openin-logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { DefaultIdeSelector } from "@/components/ide/default-ide-selector";
+import { ProjectActionsMenu } from "@/components/workspace/project-actions-menu";
 import { WorkspaceBackupDialog } from "@/components/workspace/workspace-backup-dialog";
 import { getIdeById } from "@/constants/ides";
 import { useProjectStore } from "@/store/use-project-store";
@@ -147,7 +146,7 @@ export function ProjectSidebar() {
           onClick={() => selectProject(project.id)}
           aria-current={isSelected ? "true" : undefined}
           className={cn(
-            "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 pr-20 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+            "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 pr-9 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
             isSelected
               ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
               : "text-sidebar-foreground hover:bg-sidebar-accent/60",
@@ -174,50 +173,21 @@ export function ProjectSidebar() {
           </div>
         </button>
 
-        <div className="absolute right-1.5 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={
-              project.pinned
-                ? `Unpin ${project.name}`
-                : `Pin ${project.name}`
-            }
-            title={project.pinned ? `Unpin ${project.name}` : `Pin ${project.name}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              togglePinProject(project.id);
+        <div className="absolute right-1.5 flex items-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 has-data-popup-open:opacity-100">
+          <ProjectActionsMenu
+            project={project}
+            onOpenInFileManager={() => {
+              void openFolderInFileManager(project.path).catch(() => {
+                // Non-blocking error; detailed feedback is shown in the details pane.
+              });
             }}
-            className="text-muted-foreground hover:text-foreground"
-          >
-            {project.pinned ? <PinOffIcon /> : <PinIcon />}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={`Rename ${project.name}`}
-            title={`Rename ${project.name}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              startEditing(project.id, project.name);
+            onCopyPath={() => {
+              void navigator.clipboard?.writeText(project.path).catch(() => {});
             }}
-            className="text-muted-foreground hover:text-foreground"
-          >
-            <PencilIcon />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={`Remove ${project.name}`}
-            title={`Remove ${project.name}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              removeProject(project.id);
-            }}
-            className="text-muted-foreground hover:text-destructive"
-          >
-            <Trash2Icon />
-          </Button>
+            onTogglePin={() => togglePinProject(project.id)}
+            onRename={() => startEditing(project.id, project.name)}
+            onRemove={() => removeProject(project.id)}
+          />
         </div>
       </li>
     );

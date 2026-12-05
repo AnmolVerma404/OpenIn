@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Overflow Action Menu & Open in File Explorer / Finder (#31):**
+  - Added cross-platform `open_in_file_manager` Rust command (with `Path::is_dir()` validation) and OS-aware labels (*Open in File Explorer*, *Reveal in Finder*, *Open in File Manager*).
+  - Consolidated secondary project actions in `ProjectSidebar` and `ProjectDetails` into a clean `...` overflow menu (*Open in File Explorer / Reveal in Finder*, *Copy Path*, *Pin / Unpin*, *Rename*, and *Remove*).
 - **Custom OpenIn App Logo & Cross-Platform Icons (#30):**
   - Designed the custom "Launch Folder" OpenIn brand mark (`docs/assets/logo.svg` and `docs/assets/logo-master.png`).
   - Generated native Windows (`.ico` + MSIX Square logos), macOS (`.icns`), and Linux (`.png`) platform icon assets under `src-tauri/icons/`.

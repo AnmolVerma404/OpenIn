@@ -9,10 +9,10 @@ import {
   FolderPlusIcon,
   Loader2Icon,
   PinIcon,
-  PinOffIcon,
   SlidersHorizontalIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { openFolderInFileManager } from "@/lib/file-manager";
 import { pickProjectFolders } from "@/lib/folder-picker";
 import { openProjectInIde } from "@/lib/tauri-launcher";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +29,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { useTheme } from "@/components/theme/theme-provider";
 import { ManageCustomIdesDialog } from "@/components/ide/manage-custom-ides-dialog";
+import { ProjectActionsMenu } from "@/components/workspace/project-actions-menu";
 import { ProjectNameEditor } from "@/components/workspace/project-name-editor";
 import {
   SUPPORTED_IDES,
@@ -55,8 +56,10 @@ export function ProjectDetails() {
   const addProject = useProjectStore((state) => state.addProject);
   const updateProject = useProjectStore((state) => state.updateProject);
   const togglePinProject = useProjectStore((state) => state.togglePinProject);
+  const removeProject = useProjectStore((state) => state.removeProject);
 
   const [manageIdesOpen, setManageIdesOpen] = useState(false);
+  const [renameTrigger, setRenameTrigger] = useState(0);
 
   const handleAddFolder = async () => {
     const paths = await pickProjectFolders();
@@ -78,6 +81,7 @@ export function ProjectDetails() {
   useEffect(() => {
     setCopiedPath(false);
     setLaunchFeedback(null);
+    setRenameTrigger(0);
   }, [selectedProjectId]);
 
   const globalIdeDef = getIdeById(defaultIde, customIdes);
@@ -89,6 +93,22 @@ export function ProjectDetails() {
       window.setTimeout(() => setCopiedPath(false), 1800);
     } catch {
       // Clipboard may be unavailable in restricted environments.
+    }
+  };
+
+  const handleOpenInFileManager = async (projectPath: string) => {
+    setLaunchFeedback(null);
+    try {
+      const result = await openFolderInFileManager(projectPath);
+      setLaunchFeedback({ kind: "success", message: result.message });
+    } catch (error) {
+      setLaunchFeedback({
+        kind: "error",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Could not open folder in file manager.",
+      });
     }
   };
 
@@ -202,33 +222,30 @@ export function ProjectDetails() {
                 <ProjectNameEditor
                   name={selectedProject.name}
                   path={selectedProject.path}
+                  editTrigger={renameTrigger}
                   onRename={(nextName) =>
                     updateProject(selectedProject.id, { name: nextName })
                   }
                 />
-                <Button
-                  type="button"
-                  variant={selectedProject.pinned ? "secondary" : "ghost"}
-                  size="sm"
-                  aria-pressed={Boolean(selectedProject.pinned)}
-                  aria-label={
-                    selectedProject.pinned ? "Unpin project" : "Pin project"
-                  }
-                  onClick={() => togglePinProject(selectedProject.id)}
-                  className="shrink-0 gap-1.5 text-xs"
-                >
-                  {selectedProject.pinned ? (
-                    <>
-                      <PinOffIcon data-icon="inline-start" />
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {selectedProject.pinned && (
+                    <Badge variant="secondary" className="gap-1">
+                      <PinIcon className="size-3" aria-hidden="true" />
                       Pinned
-                    </>
-                  ) : (
-                    <>
-                      <PinIcon data-icon="inline-start" />
-                      Pin
-                    </>
+                    </Badge>
                   )}
-                </Button>
+                  <ProjectActionsMenu
+                    project={selectedProject}
+                    triggerSize="icon-sm"
+                    onOpenInFileManager={() =>
+                      void handleOpenInFileManager(selectedProject.path)
+                    }
+                    onCopyPath={() => void handleCopyPath(selectedProject.path)}
+                    onTogglePin={() => togglePinProject(selectedProject.id)}
+                    onRename={() => setRenameTrigger((count) => count + 1)}
+                    onRemove={() => removeProject(selectedProject.id)}
+                  />
+                </div>
               </div>
               <p className="text-xs text-muted-foreground">
                 {isOverridden

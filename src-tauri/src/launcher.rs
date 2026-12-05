@@ -140,15 +140,8 @@ pub fn resolve_launch_target(
     Err(format!("Unsupported IDE identifier: '{ide_id}'"))
 }
 
-/// Validate that the requested IDE is supported and the target path is an existing directory.
-pub fn validate_launch_request(
-    project_path: &str,
-    ide_id: &str,
-    custom_command: Option<&str>,
-    custom_name: Option<&str>,
-    macos_app_name: Option<&str>,
-) -> Result<(ResolvedIde, PathBuf), String> {
-    let resolved_ide = resolve_launch_target(ide_id, custom_command, custom_name, macos_app_name)?;
+/// Validate that `project_path` is a non-empty, existing directory on disk.
+pub fn validate_existing_directory(project_path: &str) -> Result<PathBuf, String> {
     let trimmed = project_path.trim();
     if trimmed.is_empty() {
         return Err("Project path cannot be empty.".to_string());
@@ -162,6 +155,19 @@ pub fn validate_launch_request(
         return Err(format!("Path is not a directory: {trimmed}"));
     }
 
+    Ok(path)
+}
+
+/// Validate that the requested IDE is supported and the target path is an existing directory.
+pub fn validate_launch_request(
+    project_path: &str,
+    ide_id: &str,
+    custom_command: Option<&str>,
+    custom_name: Option<&str>,
+    macos_app_name: Option<&str>,
+) -> Result<(ResolvedIde, PathBuf), String> {
+    let resolved_ide = resolve_launch_target(ide_id, custom_command, custom_name, macos_app_name)?;
+    let path = validate_existing_directory(project_path)?;
     Ok((resolved_ide, path))
 }
 
@@ -322,6 +328,52 @@ pub fn launch_in_ide(
     }
 }
 
+/// Open a validated existing directory in the native OS file manager
+/// (Windows File Explorer, macOS Finder, or Linux xdg-open).
+pub fn open_in_file_manager(project_path: &str) -> Result<String, String> {
+    let dir_path = validate_existing_directory(project_path)?;
+    let dir_str = dir_path.to_string_lossy().to_string();
+
+    #[cfg(target_os = "windows")]
+    {
+        Command::new("explorer")
+            .arg(&dir_str)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|err| format!("Failed to open File Explorer: {err}"))?;
+
+        Ok("Opened in File Explorer".to_string())
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open")
+            .arg(&dir_str)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|err| format!("Failed to reveal in Finder: {err}"))?;
+
+        Ok("Revealed in Finder".to_string())
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        Command::new("xdg-open")
+            .arg(&dir_str)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|err| format!("Failed to open File Manager: {err}"))?;
+
+        Ok("Opened in File Manager".to_string())
+    }
+}
+
 /// Filter a list of dropped filesystem paths, returning only existing directories.
 pub fn filter_existing_directories(paths: Vec<String>) -> Vec<String> {
     paths
@@ -337,7 +389,7 @@ pub fn filter_existing_directories(paths: Vec<String>) -> Vec<String> {
 mod tests {
     use super::{
         check_ide_command, filter_existing_directories, resolve_ide_spec, resolve_launch_target,
-        validate_custom_command, validate_launch_request,
+        validate_custom_command, validate_existing_directory, validate_launch_request,
     };
     use std::fs;
 
@@ -480,6 +532,23 @@ mod tests {
         ]);
 
         assert_eq!(result, vec![temp_dir.to_string_lossy().to_string()]);
+
+        let _ = fs::remove_file(&file_path);
+        let _ = fs::remove_dir(&temp_dir);
+    }
+
+    #[test]
+    fn validates_existing_directory_for_file_manager() {
+        let temp_dir = std::env::temp_dir().join("openin_file_manager_validate_test");
+        let _ = fs::create_dir_all(&temp_dir);
+        let file_path = temp_dir.join("readme.txt");
+        fs::write(&file_path, "hello").expect("should create temp file");
+        let missing_path = temp_dir.join("missing");
+
+        assert!(validate_existing_directory(&temp_dir.to_string_lossy()).is_ok());
+        assert!(validate_existing_directory(&file_path.to_string_lossy()).is_err());
+        assert!(validate_existing_directory(&missing_path.to_string_lossy()).is_err());
+        assert!(validate_existing_directory("   ").is_err());
 
         let _ = fs::remove_file(&file_path);
         let _ = fs::remove_dir(&temp_dir);

@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import * as fileManager from "@/lib/file-manager";
 import * as folderPicker from "@/lib/folder-picker";
 import { MOCK_PROJECTS } from "@/test/fixtures/mock-projects";
 import { useProjectStore } from "@/store/use-project-store";
@@ -113,19 +114,48 @@ describe("ProjectDetails", () => {
     expect(updated?.path).toBe(first.path);
   });
 
-  it("pins and unpins the selected project from the details header", async () => {
+  it("pins, unpins, and opens in OS file manager via the details overflow menu", async () => {
     const user = userEvent.setup();
+    const openFmSpy = vi
+      .spyOn(fileManager, "openFolderInFileManager")
+      .mockResolvedValue({
+        mode: "opened",
+        message: "Opened in File Explorer",
+      });
+
     renderDetails();
 
     const first = MOCK_PROJECTS[0];
-    await user.click(screen.getByRole("button", { name: /pin project/i }));
+    await user.click(
+      screen.getByRole("button", { name: `More actions for ${first.name}` }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: /^pin$/i }));
     expect(
       useProjectStore.getState().projects.find((p) => p.id === first.id)?.pinned,
     ).toBe(true);
 
-    await user.click(screen.getByRole("button", { name: /unpin project/i }));
+    await user.click(
+      screen.getByRole("button", { name: `More actions for ${first.name}` }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: /^unpin$/i }));
     expect(
       useProjectStore.getState().projects.find((p) => p.id === first.id)?.pinned,
     ).toBeUndefined();
+
+    await user.click(
+      screen.getByRole("button", { name: `More actions for ${first.name}` }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", {
+        name: /open in file explorer|reveal in finder|open in file manager/i,
+      }),
+    );
+
+    expect(openFmSpy).toHaveBeenCalledWith(first.path);
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Opened in File Explorer",
+    );
+
+    openFmSpy.mockRestore();
   });
 });
