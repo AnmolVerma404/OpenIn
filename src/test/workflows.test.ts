@@ -50,4 +50,21 @@ describe("GitHub Actions workflows", () => {
     expect(tauriConf.identifier).toBe("com.av404.openin");
     expect(tauriConf.identifier.endsWith(".app")).toBe(false);
   });
+
+  it("ships all required custom Tauri bundle icon assets and master brand logo", () => {
+    const tauriConfPath = path.join(ROOT_DIR, "src-tauri/tauri.conf.json");
+    const tauriConf = JSON.parse(fs.readFileSync(tauriConfPath, "utf8")) as {
+      bundle: { icon: string[] };
+    };
+
+    for (const iconRelPath of tauriConf.bundle.icon) {
+      const fullPath = path.join(ROOT_DIR, "src-tauri", iconRelPath);
+      expect(fs.existsSync(fullPath)).toBe(true);
+      expect(fs.statSync(fullPath).size).toBeGreaterThan(0);
+    }
+
+    expect(fs.existsSync(path.join(ROOT_DIR, "docs/assets/logo.svg"))).toBe(true);
+    expect(fs.existsSync(path.join(ROOT_DIR, "docs/assets/logo-master.png"))).toBe(true);
+    expect(fs.existsSync(path.join(ROOT_DIR, "public/favicon.svg"))).toBe(true);
+  });
 });

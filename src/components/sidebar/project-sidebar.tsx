@@ -8,7 +8,6 @@ import {
   PencilIcon,
   PinIcon,
   PinOffIcon,
-  TerminalSquareIcon,
   Trash2Icon,
   XIcon,
 } from "lucide-react";
@@ -17,6 +16,7 @@ import { pickProjectFolders } from "@/lib/folder-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { OpenInLogo } from "@/components/brand/openin-logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { DefaultIdeSelector } from "@/components/ide/default-ide-selector";
 import { WorkspaceBackupDialog } from "@/components/workspace/workspace-backup-dialog";
@@ -231,9 +231,7 @@ export function ProjectSidebar() {
       {/* Brand Header */}
       <header className="flex h-12 shrink-0 items-center justify-between px-4">
         <div className="flex items-center gap-2">
-          <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <TerminalSquareIcon className="size-4" aria-hidden="true" />
-          </div>
+          <OpenInLogo className="size-7" />
           <span className="text-sm font-semibold tracking-tight">OpenIn</span>
         </div>
         <Badge variant="secondary">{projects.length}</Badge>
