@@ -9,7 +9,6 @@ import {
   Loader2Icon,
   PencilIcon,
   PlusIcon,
-  Trash2Icon,
   XIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +24,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import { useTheme } from "@/components/theme/theme-provider";
+import { GroupActionsMenu } from "@/components/workspace/group-actions-menu";
 import {
   SUPPORTED_IDES,
   getIdeById,
@@ -233,17 +233,13 @@ export function GroupDetails() {
                   </div>
                 )}
 
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Delete group ${selectedGroup.name}`}
-                  title="Delete group"
-                  onClick={() => removeGroup(selectedGroup.id)}
-                  className="shrink-0 text-muted-foreground hover:text-destructive"
-                >
-                  <Trash2Icon />
-                </Button>
+                <GroupActionsMenu
+                  group={selectedGroup}
+                  triggerSize="icon-sm"
+                  onOpenAll={() => void handleOpenAll()}
+                  onRename={handleStartRename}
+                  onDelete={() => removeGroup(selectedGroup.id)}
+                />
               </div>
               <p className="text-xs text-muted-foreground">
                 {groupIde

@@ -141,4 +141,33 @@ describe("ProjectSidebar", () => {
       screen.queryByRole("region", { name: /pinned projects/i }),
     ).not.toBeInTheDocument();
   });
+
+  it("renames and deletes a workspace group from the sidebar overflow menu", async () => {
+    const user = userEvent.setup();
+    useProjectStore.getState().addGroup({
+      name: "Core Apps",
+      projectIds: [MOCK_PROJECTS[0].id],
+    });
+    renderSidebar();
+
+    await user.click(
+      screen.getByRole("button", { name: "More actions for group Core Apps" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: /^rename$/i }));
+
+    const input = screen.getByRole("textbox", {
+      name: "Edit name for group Core Apps",
+    });
+    await user.clear(input);
+    await user.type(input, "Web Suite{Enter}");
+    expect(useProjectStore.getState().groups[0].name).toBe("Web Suite");
+
+    await user.click(
+      screen.getByRole("button", { name: "More actions for group Web Suite" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: /delete group/i }),
+    );
+    expect(useProjectStore.getState().groups).toHaveLength(0);
+  });
 });
