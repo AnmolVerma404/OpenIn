@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-05
+
 ### Added
 - **Workspace Groups / Launch Macros (#32):**
   - Added `ProjectGroup` support so you can group related project folders (e.g., Frontend + API + Shared Libs) and launch all of them simultaneously with a single **Open All** click.
@@ -51,7 +53,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Native Light, Dark, and System theming.
 - Automated GitHub Actions CI and cross-platform release builds for Windows, macOS (Apple Silicon & Intel), and Linux.
 
-[Unreleased]: https://github.com/AnmolVerma404/OpenIn/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/AnmolVerma404/OpenIn/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/AnmolVerma404/OpenIn/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/AnmolVerma404/OpenIn/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/AnmolVerma404/OpenIn/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/AnmolVerma404/OpenIn/releases/tag/v0.1.0
