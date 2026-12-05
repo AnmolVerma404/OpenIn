@@ -31,6 +31,12 @@ async fn check_ide_command(command: String) -> Result<String, String> {
     launcher::check_ide_command(&command)
 }
 
+/// Opens a validated project directory in the native OS file manager.
+#[tauri::command]
+async fn open_in_file_manager(path: String) -> Result<String, String> {
+    launcher::open_in_file_manager(&path)
+}
+
 /// Writes a validated JSON workspace backup to the user-selected `.json` file.
 #[tauri::command]
 async fn export_workspace_file(path: String, contents: String) -> Result<(), String> {
@@ -53,6 +59,7 @@ pub fn run() {
             filter_directory_paths,
             open_in_ide,
             check_ide_command,
+            open_in_file_manager,
             export_workspace_file,
             import_workspace_file
         ])
