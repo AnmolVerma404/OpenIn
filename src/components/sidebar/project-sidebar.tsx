@@ -398,10 +398,7 @@ export function ProjectSidebar() {
                           <span className="min-w-0 flex-1 truncate text-sm">
                             {group.name}
                           </span>
-                          <Badge
-                            variant="secondary"
-                            className="shrink-0 group-hover:opacity-0 group-focus-within:opacity-0"
-                          >
+                          <Badge variant="secondary" className="shrink-0">
                             {group.projectIds.length}
                           </Badge>
                         </button>
