@@ -1,6 +1,9 @@
 use std::env;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
 
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
@@ -232,6 +235,83 @@ pub fn check_ide_command(command: &str) -> Result<String, String> {
     }
 }
 
+/// Build the raw argument string passed to `cmd.exe /D /S /C`.
+/// With `/S`, `cmd.exe` always strips the single outer pair of quotes, leaving:
+/// `"<resolved_exe>" "<dir_path>"` — which works reliably even when both paths contain spaces.
+#[cfg(any(target_os = "windows", test))]
+fn build_windows_batch_raw_arg(resolved_exe: &str, dir_str: &str) -> Result<String, String> {
+    if resolved_exe.contains('"') || dir_str.contains('"') {
+        return Err("Executable or folder path cannot contain quote characters.".to_string());
+    }
+    Ok(format!("\"\"{resolved_exe}\" \"{dir_str}\"\""))
+}
+
+/// Spawn a command and briefly verify it did not exit immediately with a non-zero status.
+/// For short-lived batch wrappers (`capture_stderr = true`), captures stderr so failures
+/// surface an actionable error instead of silently reporting success.
+fn spawn_and_check_launch(
+    mut cmd: Command,
+    display_name: &str,
+    capture_stderr: bool,
+) -> Result<String, String> {
+    cmd.stdin(Stdio::null()).stdout(Stdio::null());
+    if capture_stderr {
+        cmd.stderr(Stdio::piped());
+    } else {
+        cmd.stderr(Stdio::null());
+    }
+
+    let mut child = cmd
+        .spawn()
+        .map_err(|err| format!("Failed to launch {display_name}: {err}"))?;
+
+    let poll_budget = if capture_stderr {
+        Duration::from_millis(400)
+    } else {
+        Duration::from_millis(150)
+    };
+    let started = Instant::now();
+
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                if status.success() {
+                    return Ok(format!("Opened in {display_name}"));
+                }
+
+                let mut stderr_text = String::new();
+                if let Some(mut stderr) = child.stderr.take() {
+                    let _ = stderr.read_to_string(&mut stderr_text);
+                }
+                let detail = stderr_text.trim();
+                let code_desc = status
+                    .code()
+                    .map(|c| format!("exit code {c}"))
+                    .unwrap_or_else(|| "terminated by signal".to_string());
+
+                if detail.is_empty() {
+                    return Err(format!("Failed to launch {display_name} ({code_desc})."));
+                }
+                return Err(format!(
+                    "Failed to launch {display_name} ({code_desc}): {detail}"
+                ));
+            }
+            Ok(None) => {
+                if started.elapsed() >= poll_budget {
+                    // Process is still running cleanly (e.g., direct GUI process).
+                    return Ok(format!("Opened in {display_name}"));
+                }
+                thread::sleep(Duration::from_millis(25));
+            }
+            Err(err) => {
+                return Err(format!(
+                    "Failed to verify {display_name} launch status: {err}"
+                ));
+            }
+        }
+    }
+}
+
 /// Spawn the resolved IDE as a detached OS process pointing at `project_path`.
 pub fn launch_in_ide(
     project_path: &str,
@@ -260,8 +340,9 @@ pub fn launch_in_ide(
             .unwrap_or(false);
 
         let mut cmd = if is_batch {
+            let raw_arg = build_windows_batch_raw_arg(&resolved.to_string_lossy(), &dir_str)?;
             let mut c = Command::new("cmd");
-            c.args(["/C", &resolved.to_string_lossy(), &dir_str]);
+            c.args(["/D", "/S", "/C"]).raw_arg(raw_arg);
             c
         } else {
             let mut c = Command::new(&resolved);
@@ -269,42 +350,28 @@ pub fn launch_in_ide(
             c
         };
 
-        cmd.stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .creation_flags(CREATE_NO_WINDOW)
-            .spawn()
-            .map_err(|err| format!("Failed to launch {}: {err}", spec.display_name))?;
-
-        Ok(format!("Opened in {}", spec.display_name))
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        spawn_and_check_launch(cmd, &spec.display_name, is_batch)
     }
 
     #[cfg(target_os = "macos")]
     {
-        if let Some(resolved) = resolve_executable(&spec.cli) {
-            Command::new(resolved)
-                .arg(&dir_str)
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-                .map_err(|err| format!("Failed to launch {}: {err}", spec.display_name))?;
+        let mut cmd = if let Some(resolved) = resolve_executable(&spec.cli) {
+            let mut c = Command::new(resolved);
+            c.arg(&dir_str);
+            c
         } else if let Some(app_name) = spec.macos_app_name.as_deref() {
-            Command::new("open")
-                .args(["-a", app_name, &dir_str])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-                .map_err(|err| format!("Failed to launch {}: {err}", spec.display_name))?;
+            let mut c = Command::new("open");
+            c.args(["-a", app_name, &dir_str]);
+            c
         } else {
             return Err(format!(
                 "Could not find '{}' in your system PATH. Make sure {} CLI is installed.",
                 spec.cli, spec.display_name
             ));
-        }
+        };
 
-        Ok(format!("Opened in {}", spec.display_name))
+        spawn_and_check_launch(cmd, &spec.display_name, false)
     }
 
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
@@ -316,15 +383,9 @@ pub fn launch_in_ide(
             )
         })?;
 
-        Command::new(resolved)
-            .arg(&dir_str)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|err| format!("Failed to launch {}: {err}", spec.display_name))?;
-
-        Ok(format!("Opened in {}", spec.display_name))
+        let mut cmd = Command::new(resolved);
+        cmd.arg(&dir_str);
+        spawn_and_check_launch(cmd, &spec.display_name, false)
     }
 }
 
@@ -388,8 +449,9 @@ pub fn filter_existing_directories(paths: Vec<String>) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        check_ide_command, filter_existing_directories, resolve_ide_spec, resolve_launch_target,
-        validate_custom_command, validate_existing_directory, validate_launch_request,
+        build_windows_batch_raw_arg, check_ide_command, filter_existing_directories,
+        resolve_ide_spec, resolve_launch_target, validate_custom_command,
+        validate_existing_directory, validate_launch_request,
     };
     use std::fs;
 
@@ -552,5 +614,70 @@ mod tests {
 
         let _ = fs::remove_file(&file_path);
         let _ = fs::remove_dir(&temp_dir);
+    }
+
+    #[test]
+    fn builds_safe_windows_batch_command_line_with_spaces() {
+        let raw = build_windows_batch_raw_arg(
+            "C:\\Users\\Dev\\Microsoft VS Code\\bin\\code.cmd",
+            "D:\\My\\DV Edits\\Videos",
+        )
+        .expect("should format valid paths with spaces");
+        assert_eq!(
+            raw,
+            "\"\"C:\\Users\\Dev\\Microsoft VS Code\\bin\\code.cmd\" \"D:\\My\\DV Edits\\Videos\"\""
+        );
+        assert!(build_windows_batch_raw_arg("code.cmd", "D:\\Bad\"Path").is_err());
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn launches_windows_batch_script_with_spaces_and_surfaces_failures() {
+        use super::launch_in_ide;
+
+        let root = std::env::temp_dir().join("openin space launch test");
+        let bin_dir = root.join("Microsoft Mock Code");
+        let target_dir = root.join("DV Edits").join("Videos");
+        let marker_file = root.join("launched_path.txt");
+
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&bin_dir).expect("should create bin dir with spaces");
+        fs::create_dir_all(&target_dir).expect("should create target dir with spaces");
+
+        let ok_cmd = bin_dir.join("mock code.cmd");
+        fs::write(
+            &ok_cmd,
+            format!("@echo off\r\necho %~1>\"{}\"\r\nexit /b 0\r\n", marker_file.display()),
+        )
+        .expect("should write mock success cmd");
+
+        let ok_res = launch_in_ide(
+            &target_dir.to_string_lossy(),
+            "custom-mock",
+            Some(&ok_cmd.to_string_lossy()),
+            Some("Mock VS Code"),
+            None,
+        );
+        assert_eq!(ok_res.expect("should launch with spaces"), "Opened in Mock VS Code");
+
+        let written = fs::read_to_string(&marker_file).expect("marker file should exist");
+        assert_eq!(written.trim(), target_dir.to_string_lossy());
+
+        let fail_cmd = bin_dir.join("fail code.cmd");
+        fs::write(&fail_cmd, "@echo off\r\necho Simulated CLI failure 1>&2\r\nexit /b 1\r\n")
+            .expect("should write mock failing cmd");
+
+        let err_res = launch_in_ide(
+            &target_dir.to_string_lossy(),
+            "custom-fail",
+            Some(&fail_cmd.to_string_lossy()),
+            Some("Fail IDE"),
+            None,
+        );
+        let err_msg = err_res.expect_err("failing launcher should return Err");
+        assert!(err_msg.contains("exit code 1"));
+        assert!(err_msg.contains("Simulated CLI failure"));
+
+        let _ = fs::remove_dir_all(&root);
     }
 }
