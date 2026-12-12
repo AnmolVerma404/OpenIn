@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 - **Windows Launch for Folders with Spaces & CLI Error Surfacing (#40):**
-  - Fixed Windows `.cmd`/`.bat` IDE launching (e.g., VS Code's `code.cmd`) when both the editor CLI path and the project folder path contain spaces (such as `D:\My\DV Edits\Videos`) by using `cmd /D /S /C` with proper outer quoting.
+  - Fixed Windows `.cmd`/`.bat` IDE launching (e.g., VS Code's `code.cmd`) when both the editor CLI path and the project folder path contain spaces (such as `C:\Projects\My App\Frontend`) by using `cmd /D /S /C` with proper outer quoting.
   - Added immediate launch exit-status and `stderr` verification so failed IDE launches surface clear error messages in the UI instead of falsely reporting success.
 
 ## [0.4.0] - 2026-12-05

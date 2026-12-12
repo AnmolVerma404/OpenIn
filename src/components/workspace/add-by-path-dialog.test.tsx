@@ -16,23 +16,23 @@ describe("AddByPathDialog", () => {
     const onOpenChange = vi.fn();
     const validateSpy = vi
       .spyOn(folderPicker, "validateProjectFolderPath")
-      .mockResolvedValue("D:\\My\\DV Edits\\Videos");
+      .mockResolvedValue("C:\\Projects\\My App\\Frontend");
 
     render(<AddByPathDialog open={true} onOpenChange={onOpenChange} />);
 
     await user.type(
       screen.getByLabelText("Folder Path"),
-      '"D:\\My\\DV Edits\\Videos"',
+      '"C:\\Projects\\My App\\Frontend"',
     );
-    await user.type(screen.getByLabelText(/display name/i), "Edit Videos");
+    await user.type(screen.getByLabelText(/display name/i), "Frontend App");
     await user.click(screen.getByRole("button", { name: /add folder/i }));
 
-    expect(validateSpy).toHaveBeenCalledWith('"D:\\My\\DV Edits\\Videos"');
+    expect(validateSpy).toHaveBeenCalledWith('"C:\\Projects\\My App\\Frontend"');
     const projects = useProjectStore.getState().projects;
     expect(projects).toHaveLength(1);
     expect(projects[0]).toMatchObject({
-      name: "Edit Videos",
-      path: "D:\\My\\DV Edits\\Videos",
+      name: "Frontend App",
+      path: "C:\\Projects\\My App\\Frontend",
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });

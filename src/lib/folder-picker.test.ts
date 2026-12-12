@@ -65,8 +65,8 @@ describe("cleanFolderPathInput and validateProjectFolderPath", () => {
   });
 
   it("strips matching outer quotes and normalizes trailing separators", () => {
-    expect(cleanFolderPathInput('  "D:\\My\\DV Edits\\Videos\\"  ')).toBe(
-      "D:\\My\\DV Edits\\Videos",
+    expect(cleanFolderPathInput('  "C:\\Projects\\My App\\Frontend\\"  ')).toBe(
+      "C:\\Projects\\My App\\Frontend",
     );
     expect(cleanFolderPathInput("'/Users/dev/app/'")).toBe("/Users/dev/app");
     expect(cleanFolderPathInput('""')).toBe("");
@@ -83,12 +83,14 @@ describe("cleanFolderPathInput and validateProjectFolderPath", () => {
     );
 
     vi.mocked(tauriCore.isTauri).mockReturnValue(true);
-    vi.mocked(tauriCore.invoke).mockResolvedValueOnce("D:\\My\\DV Edits\\Videos");
+    vi.mocked(tauriCore.invoke).mockResolvedValueOnce(
+      "C:\\Projects\\My App\\Frontend",
+    );
     expect(
-      await validateProjectFolderPath('"D:\\My\\DV Edits\\Videos"'),
-    ).toBe("D:\\My\\DV Edits\\Videos");
+      await validateProjectFolderPath('"C:\\Projects\\My App\\Frontend"'),
+    ).toBe("C:\\Projects\\My App\\Frontend");
     expect(tauriCore.invoke).toHaveBeenCalledWith("validate_directory_path", {
-      path: "D:\\My\\DV Edits\\Videos",
+      path: "C:\\Projects\\My App\\Frontend",
     });
 
     vi.mocked(tauriCore.invoke).mockRejectedValueOnce(
