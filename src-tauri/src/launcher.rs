@@ -144,8 +144,16 @@ pub fn resolve_launch_target(
 }
 
 /// Validate that `project_path` is a non-empty, existing directory on disk.
+/// Strips matching outer quotes (e.g., Windows Explorer "Copy as path").
 pub fn validate_existing_directory(project_path: &str) -> Result<PathBuf, String> {
-    let trimmed = project_path.trim();
+    let mut trimmed = project_path.trim();
+    if trimmed.len() >= 2
+        && ((trimmed.starts_with('"') && trimmed.ends_with('"'))
+            || (trimmed.starts_with('\'') && trimmed.ends_with('\'')))
+    {
+        trimmed = trimmed[1..trimmed.len() - 1].trim();
+    }
+
     if trimmed.is_empty() {
         return Err("Project path cannot be empty.".to_string());
     }
@@ -608,6 +616,7 @@ mod tests {
         let missing_path = temp_dir.join("missing");
 
         assert!(validate_existing_directory(&temp_dir.to_string_lossy()).is_ok());
+        assert!(validate_existing_directory(&format!("\"{}\"", temp_dir.to_string_lossy())).is_ok());
         assert!(validate_existing_directory(&file_path.to_string_lossy()).is_err());
         assert!(validate_existing_directory(&missing_path.to_string_lossy()).is_err());
         assert!(validate_existing_directory("   ").is_err());
