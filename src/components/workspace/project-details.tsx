@@ -6,6 +6,7 @@ import {
   CopyIcon,
   ExternalLinkIcon,
   FolderGit2Icon,
+  FolderInputIcon,
   FolderPlusIcon,
   Loader2Icon,
   PinIcon,
@@ -29,6 +30,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { useTheme } from "@/components/theme/theme-provider";
 import { ManageCustomIdesDialog } from "@/components/ide/manage-custom-ides-dialog";
+import { AddByPathDialog } from "@/components/workspace/add-by-path-dialog";
 import { ProjectActionsMenu } from "@/components/workspace/project-actions-menu";
 import { ProjectNameEditor } from "@/components/workspace/project-name-editor";
 import {
@@ -59,6 +61,7 @@ export function ProjectDetails() {
   const removeProject = useProjectStore((state) => state.removeProject);
 
   const [manageIdesOpen, setManageIdesOpen] = useState(false);
+  const [addByPathOpen, setAddByPathOpen] = useState(false);
   const [renameTrigger, setRenameTrigger] = useState(0);
 
   const handleAddFolder = async () => {
@@ -142,11 +145,23 @@ export function ProjectDetails() {
               preferred code editor.
             </p>
           </div>
-          <Button size="lg" onClick={handleAddFolder}>
-            <FolderPlusIcon data-icon="inline-start" />
-            Add Folder
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <Button size="lg" onClick={handleAddFolder}>
+              <FolderPlusIcon data-icon="inline-start" />
+              Add Folder
+            </Button>
+            <Button
+              size="lg"
+              variant="outline"
+              onClick={() => setAddByPathOpen(true)}
+            >
+              <FolderInputIcon data-icon="inline-start" />
+              Add by Path
+            </Button>
+          </div>
         </section>
+
+        <AddByPathDialog open={addByPathOpen} onOpenChange={setAddByPathOpen} />
       </main>
     );
   }

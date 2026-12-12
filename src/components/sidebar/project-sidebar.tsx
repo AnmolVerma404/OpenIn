@@ -12,6 +12,7 @@ import {
   ChevronRightIcon,
   DatabaseBackupIcon,
   FolderIcon,
+  FolderInputIcon,
   FolderOpenIcon,
   FolderPlusIcon,
   LayersIcon,
@@ -29,6 +30,7 @@ import { Separator } from "@/components/ui/separator";
 import { OpenInLogo } from "@/components/brand/openin-logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { DefaultIdeSelector } from "@/components/ide/default-ide-selector";
+import { AddByPathDialog } from "@/components/workspace/add-by-path-dialog";
 import { CreateGroupDialog } from "@/components/workspace/create-group-dialog";
 import { GroupActionsMenu } from "@/components/workspace/group-actions-menu";
 import { ProjectActionsMenu } from "@/components/workspace/project-actions-menu";
@@ -83,6 +85,7 @@ export function ProjectSidebar() {
   const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
   const [backupOpen, setBackupOpen] = useState(false);
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
+  const [addByPathOpen, setAddByPathOpen] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const groupInputRef = useRef<HTMLInputElement>(null);
@@ -600,15 +603,26 @@ export function ProjectSidebar() {
               <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                 Projects
               </span>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label="Add project folder"
-                title="Add project folder"
-                onClick={handleAddFolder}
-              >
-                <FolderPlusIcon />
-              </Button>
+              <div className="flex items-center gap-0.5">
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="Add folder by path"
+                  title="Add folder by path"
+                  onClick={() => setAddByPathOpen(true)}
+                >
+                  <FolderInputIcon />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="Add project folder"
+                  title="Add project folder"
+                  onClick={handleAddFolder}
+                >
+                  <FolderPlusIcon />
+                </Button>
+              </div>
             </div>
             <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-4 text-center">
               <FolderOpenIcon
@@ -686,6 +700,15 @@ export function ProjectSidebar() {
                   <Button
                     variant="ghost"
                     size="icon-xs"
+                    aria-label="Add folder by path"
+                    title="Add folder by path"
+                    onClick={() => setAddByPathOpen(true)}
+                  >
+                    <FolderInputIcon />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
                     aria-label="Add project folder"
                     title="Add project folder"
                     onClick={handleAddFolder}
@@ -733,6 +756,7 @@ export function ProjectSidebar() {
         open={createGroupOpen}
         onOpenChange={setCreateGroupOpen}
       />
+      <AddByPathDialog open={addByPathOpen} onOpenChange={setAddByPathOpen} />
     </aside>
   );
 }
