@@ -7,6 +7,12 @@ fn filter_directory_paths(paths: Vec<String>) -> Vec<String> {
     launcher::filter_existing_directories(paths)
 }
 
+/// Validates that a user-entered folder path exists and is a directory on disk.
+#[tauri::command]
+async fn validate_directory_path(path: String) -> Result<String, String> {
+    launcher::validate_existing_directory(&path).map(|p| p.to_string_lossy().to_string())
+}
+
 /// Launches the specified project folder in the requested built-in or custom IDE.
 #[tauri::command]
 async fn open_in_ide(
@@ -57,6 +63,7 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             filter_directory_paths,
+            validate_directory_path,
             open_in_ide,
             check_ide_command,
             open_in_file_manager,

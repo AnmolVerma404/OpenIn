@@ -144,8 +144,16 @@ pub fn resolve_launch_target(
 }
 
 /// Validate that `project_path` is a non-empty, existing directory on disk.
+/// Strips matching outer quotes (e.g., Windows Explorer "Copy as path").
 pub fn validate_existing_directory(project_path: &str) -> Result<PathBuf, String> {
-    let trimmed = project_path.trim();
+    let mut trimmed = project_path.trim();
+    if trimmed.len() >= 2
+        && ((trimmed.starts_with('"') && trimmed.ends_with('"'))
+            || (trimmed.starts_with('\'') && trimmed.ends_with('\'')))
+    {
+        trimmed = trimmed[1..trimmed.len() - 1].trim();
+    }
+
     if trimmed.is_empty() {
         return Err("Project path cannot be empty.".to_string());
     }
@@ -608,6 +616,7 @@ mod tests {
         let missing_path = temp_dir.join("missing");
 
         assert!(validate_existing_directory(&temp_dir.to_string_lossy()).is_ok());
+        assert!(validate_existing_directory(&format!("\"{}\"", temp_dir.to_string_lossy())).is_ok());
         assert!(validate_existing_directory(&file_path.to_string_lossy()).is_err());
         assert!(validate_existing_directory(&missing_path.to_string_lossy()).is_err());
         assert!(validate_existing_directory("   ").is_err());
@@ -620,14 +629,14 @@ mod tests {
     fn builds_safe_windows_batch_command_line_with_spaces() {
         let raw = build_windows_batch_raw_arg(
             "C:\\Users\\Dev\\Microsoft VS Code\\bin\\code.cmd",
-            "D:\\My\\DV Edits\\Videos",
+            "C:\\Projects\\My App\\Frontend",
         )
         .expect("should format valid paths with spaces");
         assert_eq!(
             raw,
-            "\"\"C:\\Users\\Dev\\Microsoft VS Code\\bin\\code.cmd\" \"D:\\My\\DV Edits\\Videos\"\""
+            "\"\"C:\\Users\\Dev\\Microsoft VS Code\\bin\\code.cmd\" \"C:\\Projects\\My App\\Frontend\"\""
         );
-        assert!(build_windows_batch_raw_arg("code.cmd", "D:\\Bad\"Path").is_err());
+        assert!(build_windows_batch_raw_arg("code.cmd", "C:\\Bad\"Path").is_err());
     }
 
     #[cfg(target_os = "windows")]
@@ -637,7 +646,7 @@ mod tests {
 
         let root = std::env::temp_dir().join("openin space launch test");
         let bin_dir = root.join("Microsoft Mock Code");
-        let target_dir = root.join("DV Edits").join("Videos");
+        let target_dir = root.join("My App").join("Frontend");
         let marker_file = root.join("launched_path.txt");
 
         let _ = fs::remove_dir_all(&root);
