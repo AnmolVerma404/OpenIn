@@ -35,8 +35,9 @@ describe("ManageCustomIdesDialog", () => {
     expect(useProjectStore.getState().customIdes[0].name).toBe("Windsurf Beta");
     expect(screen.getByText("Windsurf Beta")).toBeInTheDocument();
 
-    // Delete the custom IDE
+    // Delete the custom IDE with confirmation
     await user.click(screen.getByRole("button", { name: "Delete Windsurf Beta" }));
+    await user.click(await screen.findByRole("button", { name: /delete ide/i }));
     expect(useProjectStore.getState().customIdes).toHaveLength(0);
   });
 

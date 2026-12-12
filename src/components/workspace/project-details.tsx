@@ -31,6 +31,7 @@ import { Separator } from "@/components/ui/separator";
 import { useTheme } from "@/components/theme/theme-provider";
 import { ManageCustomIdesDialog } from "@/components/ide/manage-custom-ides-dialog";
 import { AddByPathDialog } from "@/components/workspace/add-by-path-dialog";
+import { ConfirmDeleteDialog } from "@/components/workspace/confirm-delete-dialog";
 import { ProjectActionsMenu } from "@/components/workspace/project-actions-menu";
 import { ProjectNameEditor } from "@/components/workspace/project-name-editor";
 import {
@@ -62,6 +63,7 @@ export function ProjectDetails() {
 
   const [manageIdesOpen, setManageIdesOpen] = useState(false);
   const [addByPathOpen, setAddByPathOpen] = useState(false);
+  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
   const [renameTrigger, setRenameTrigger] = useState(0);
 
   const handleAddFolder = async () => {
@@ -258,7 +260,7 @@ export function ProjectDetails() {
                     onCopyPath={() => void handleCopyPath(selectedProject.path)}
                     onTogglePin={() => togglePinProject(selectedProject.id)}
                     onRename={() => setRenameTrigger((count) => count + 1)}
-                    onRemove={() => removeProject(selectedProject.id)}
+                    onRemove={() => setConfirmRemoveOpen(true)}
                   />
                 </div>
               </div>
@@ -441,6 +443,14 @@ export function ProjectDetails() {
       <ManageCustomIdesDialog
         open={manageIdesOpen}
         onOpenChange={setManageIdesOpen}
+      />
+      <ConfirmDeleteDialog
+        open={confirmRemoveOpen}
+        onOpenChange={setConfirmRemoveOpen}
+        title={`Remove "${selectedProject.name}"?`}
+        description="This only removes the project from OpenIn. Your files on disk will not be deleted."
+        confirmLabel="Remove"
+        onConfirm={() => removeProject(selectedProject.id)}
       />
     </main>
   );

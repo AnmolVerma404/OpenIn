@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import { useTheme } from "@/components/theme/theme-provider";
+import { ConfirmDeleteDialog } from "@/components/workspace/confirm-delete-dialog";
 import { GroupActionsMenu } from "@/components/workspace/group-actions-menu";
 import {
   SUPPORTED_IDES,
@@ -62,6 +63,7 @@ export function GroupDetails() {
 
   const [isEditingName, setIsEditingName] = useState(false);
   const [draftName, setDraftName] = useState("");
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isLaunching, setIsLaunching] = useState(false);
   const [launchFeedback, setLaunchFeedback] =
     useState<GroupLaunchFeedback | null>(null);
@@ -238,7 +240,7 @@ export function GroupDetails() {
                   triggerSize="icon-sm"
                   onOpenAll={() => void handleOpenAll()}
                   onRename={handleStartRename}
-                  onDelete={() => removeGroup(selectedGroup.id)}
+                  onDelete={() => setConfirmDeleteOpen(true)}
                 />
               </div>
               <p className="text-xs text-muted-foreground">
@@ -486,6 +488,15 @@ export function GroupDetails() {
           </div>
         </div>
       </section>
+
+      <ConfirmDeleteDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        title={`Delete group "${selectedGroup.name}"?`}
+        description="This removes the workspace group. Your project folders will remain safely in OpenIn."
+        confirmLabel="Delete Group"
+        onConfirm={() => removeGroup(selectedGroup.id)}
+      />
     </main>
   );
 }

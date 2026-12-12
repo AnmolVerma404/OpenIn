@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { ConfirmDeleteDialog } from "@/components/workspace/confirm-delete-dialog";
 import { validateIdeCommandInput } from "@/constants/ides";
 import {
   buildIdeCliDiscoveryPrompt,
@@ -61,6 +62,8 @@ export function ManageCustomIdesDialog({
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState<CommandCheckResult | null>(null);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [pendingDeleteIde, setPendingDeleteIde] =
+    useState<CustomIdeDefinition | null>(null);
 
   const detectedOs = useMemo(() => detectUserOs(), []);
   const discoveryPrompt = useMemo(
@@ -81,6 +84,7 @@ export function ManageCustomIdesDialog({
     if (!open) {
       resetForm();
       setCopiedPrompt(false);
+      setPendingDeleteIde(null);
     }
   }, [open]);
 
@@ -227,7 +231,7 @@ export function ManageCustomIdesDialog({
                       size="icon-xs"
                       aria-label={`Delete ${ide.name}`}
                       title={`Delete ${ide.name}`}
-                      onClick={() => handleDelete(ide.id)}
+                      onClick={() => setPendingDeleteIde(ide)}
                       className="text-muted-foreground hover:text-destructive"
                     >
                       <Trash2Icon />
@@ -435,6 +439,23 @@ export function ManageCustomIdesDialog({
           </div>
         </section>
       </DialogContent>
+
+      <ConfirmDeleteDialog
+        open={pendingDeleteIde !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setPendingDeleteIde(null);
+          }
+        }}
+        title={`Delete custom IDE "${pendingDeleteIde?.name ?? ""}"?`}
+        description="Any projects or global defaults using this IDE will automatically fall back to your default editor."
+        confirmLabel="Delete IDE"
+        onConfirm={() => {
+          if (pendingDeleteIde) {
+            handleDelete(pendingDeleteIde.id);
+          }
+        }}
+      />
     </Dialog>
   );
 }

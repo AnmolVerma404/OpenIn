@@ -31,6 +31,7 @@ import { OpenInLogo } from "@/components/brand/openin-logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { DefaultIdeSelector } from "@/components/ide/default-ide-selector";
 import { AddByPathDialog } from "@/components/workspace/add-by-path-dialog";
+import { ConfirmDeleteDialog } from "@/components/workspace/confirm-delete-dialog";
 import { CreateGroupDialog } from "@/components/workspace/create-group-dialog";
 import { GroupActionsMenu } from "@/components/workspace/group-actions-menu";
 import { ProjectActionsMenu } from "@/components/workspace/project-actions-menu";
@@ -86,6 +87,11 @@ export function ProjectSidebar() {
   const [backupOpen, setBackupOpen] = useState(false);
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [addByPathOpen, setAddByPathOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<
+    | { kind: "project"; id: string; name: string }
+    | { kind: "group"; id: string; name: string }
+    | null
+  >(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const groupInputRef = useRef<HTMLInputElement>(null);
@@ -418,7 +424,13 @@ export function ProjectSidebar() {
             }}
             onTogglePin={() => togglePinProject(project.id)}
             onRename={() => startEditing(project.id, project.name)}
-            onRemove={() => removeProject(project.id)}
+            onRemove={() =>
+              setPendingDelete({
+                kind: "project",
+                id: project.id,
+                name: project.name,
+              })
+            }
           />
         </div>
       </li>
@@ -560,7 +572,13 @@ export function ProjectSidebar() {
                 ).catch(() => {});
               }}
               onRename={() => startEditingGroup(group.id, group.name)}
-              onDelete={() => removeGroup(group.id)}
+              onDelete={() =>
+                setPendingDelete({
+                  kind: "group",
+                  id: group.id,
+                  name: group.name,
+                })
+              }
             />
           </div>
         </div>
@@ -757,6 +775,37 @@ export function ProjectSidebar() {
         onOpenChange={setCreateGroupOpen}
       />
       <AddByPathDialog open={addByPathOpen} onOpenChange={setAddByPathOpen} />
+      <ConfirmDeleteDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingDelete(null);
+          }
+        }}
+        title={
+          pendingDelete?.kind === "group"
+            ? `Delete group "${pendingDelete.name}"?`
+            : `Remove "${pendingDelete?.name ?? ""}"?`
+        }
+        description={
+          pendingDelete?.kind === "group"
+            ? "This removes the workspace group. Your project folders will remain safely in OpenIn."
+            : "This only removes the project from OpenIn. Your files on disk will not be deleted."
+        }
+        confirmLabel={
+          pendingDelete?.kind === "group" ? "Delete Group" : "Remove"
+        }
+        onConfirm={() => {
+          if (!pendingDelete) {
+            return;
+          }
+          if (pendingDelete.kind === "group") {
+            removeGroup(pendingDelete.id);
+          } else {
+            removeProject(pendingDelete.id);
+          }
+        }}
+      />
     </aside>
   );
 }

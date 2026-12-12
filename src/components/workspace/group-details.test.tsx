@@ -90,7 +90,7 @@ describe("GroupDetails", () => {
     await user.type(input, "Monorepo Suite{Enter}");
     expect(useProjectStore.getState().groups[0].name).toBe("Monorepo Suite");
 
-    // Delete group via overflow menu
+    // Delete group via overflow menu with confirmation
     await user.click(
       screen.getByRole("button", {
         name: /more actions for group monorepo suite/i,
@@ -98,6 +98,9 @@ describe("GroupDetails", () => {
     );
     await user.click(
       await screen.findByRole("menuitem", { name: /delete group/i }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: /delete group/i }),
     );
     expect(useProjectStore.getState().groups).toHaveLength(0);
   });
