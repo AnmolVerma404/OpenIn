@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Delete Confirmation Dialogs (#45):**
+  - Added a reusable confirmation modal (`ConfirmDeleteDialog`) before every destructive delete/remove action (removing a project folder, deleting a Workspace Group, or deleting a Custom IDE) to prevent accidental removals.
 - **Add Folder by Path (#41):**
   - Added an **Add Folder by Path** dialog accessible from both the sidebar `Projects` header and the welcome screen, allowing users to paste or type a folder path directly (with optional custom display name).
   - Automatically strips surrounding quotes from Windows Explorer *"Copy as path"* strings and validates directories natively via Rust `validate_directory_path` (`Path::is_dir()`).
