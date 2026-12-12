@@ -41,17 +41,29 @@ describe("ProjectSidebar", () => {
     expect(useProjectStore.getState().selectedProjectId).toBe(secondProject.id);
   });
 
-  it("removes a project via the overflow menu and shows empty state when empty", async () => {
+  it("confirms before removing a project via the overflow menu and shows empty state when empty", async () => {
     const user = userEvent.setup();
     useProjectStore.getState().setProjects([MOCK_PROJECTS[0]]);
     renderSidebar();
 
+    // First attempt: cancel confirmation -> project remains
     await user.click(
       screen.getByRole("button", {
         name: `More actions for ${MOCK_PROJECTS[0].name}`,
       }),
     );
     await user.click(await screen.findByRole("menuitem", { name: /^remove$/i }));
+    await user.click(await screen.findByRole("button", { name: /^cancel$/i }));
+    expect(useProjectStore.getState().projects).toHaveLength(1);
+
+    // Second attempt: confirm removal -> project removed
+    await user.click(
+      screen.getByRole("button", {
+        name: `More actions for ${MOCK_PROJECTS[0].name}`,
+      }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: /^remove$/i }));
+    await user.click(await screen.findByRole("button", { name: /^remove$/i }));
 
     expect(useProjectStore.getState().projects).toHaveLength(0);
     expect(screen.getByText(/no projects yet/i)).toBeInTheDocument();
@@ -167,6 +179,9 @@ describe("ProjectSidebar", () => {
     );
     await user.click(
       await screen.findByRole("menuitem", { name: /delete group/i }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: /delete group/i }),
     );
     expect(useProjectStore.getState().groups).toHaveLength(0);
   });
