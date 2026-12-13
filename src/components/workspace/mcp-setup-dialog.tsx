@@ -81,8 +81,8 @@ export function McpSetupDialog({ open, onOpenChange }: McpSetupDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent className="max-h-[88vh] overflow-x-hidden overflow-y-auto sm:max-w-2xl">
+        <DialogHeader className="min-w-0 pr-6">
           <div className="flex items-center gap-2">
             <PlugIcon className="size-4 text-muted-foreground" />
             <DialogTitle>MCP Server Setup</DialogTitle>
@@ -103,7 +103,7 @@ export function McpSetupDialog({ open, onOpenChange }: McpSetupDialogProps) {
             <span>Detecting OpenIn executable path...</span>
           </div>
         ) : (
-          <div className="flex flex-col gap-3.5">
+          <div className="flex min-w-0 flex-col gap-3">
             {config.isPreviewFallback && (
               <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
                 Showing an example install path in browser preview. In the
@@ -115,9 +115,9 @@ export function McpSetupDialog({ open, onOpenChange }: McpSetupDialogProps) {
             {/* Standard mcpServers JSON */}
             <section
               aria-label="MCP JSON configuration"
-              className="flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3.5"
+              className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3"
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                   JSON Config (Antigravity, Claude, Cursor)
                 </span>
@@ -140,7 +140,7 @@ export function McpSetupDialog({ open, onOpenChange }: McpSetupDialogProps) {
                   )}
                 </Button>
               </div>
-              <pre className="overflow-x-auto rounded-lg border border-border/70 bg-background p-2.5 font-mono text-[11px] leading-relaxed text-foreground">
+              <pre className="max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-border/70 bg-background p-2.5 font-mono text-[11px] leading-relaxed text-foreground">
                 <code>{jsonSnippet}</code>
               </pre>
               <p className="text-[11px] leading-relaxed text-muted-foreground">
@@ -159,9 +159,9 @@ export function McpSetupDialog({ open, onOpenChange }: McpSetupDialogProps) {
             {/* Claude Code CLI */}
             <section
               aria-label="Claude Code CLI command"
-              className="flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3.5"
+              className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3"
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <TerminalIcon className="size-3.5 text-muted-foreground" />
                   <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
@@ -187,7 +187,7 @@ export function McpSetupDialog({ open, onOpenChange }: McpSetupDialogProps) {
                   )}
                 </Button>
               </div>
-              <pre className="overflow-x-auto rounded-lg border border-border/70 bg-background p-2.5 font-mono text-[11px] leading-relaxed text-foreground">
+              <pre className="max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-border/70 bg-background p-2.5 font-mono text-[11px] leading-relaxed text-foreground">
                 <code>{cliCommand}</code>
               </pre>
             </section>
@@ -197,7 +197,7 @@ export function McpSetupDialog({ open, onOpenChange }: McpSetupDialogProps) {
             {/* Available Tools & Example Prompts */}
             <section
               aria-label="Available MCP tools"
-              className="flex flex-col gap-2"
+              className="flex min-w-0 flex-col gap-2"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
@@ -207,7 +207,7 @@ export function McpSetupDialog({ open, onOpenChange }: McpSetupDialogProps) {
                   {MCP_TOOLS_SUMMARY.length} tools
                 </Badge>
               </div>
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
                 {MCP_TOOLS_SUMMARY.map((tool) => (
                   <div
                     key={tool.name}
