@@ -57,6 +57,12 @@ async fn import_workspace_file(path: String) -> Result<String, String> {
     backup::read_backup_file(&path)
 }
 
+/// Returns the auto-detected MCP stdio server configuration for the installed OpenIn executable.
+#[tauri::command]
+fn get_mcp_server_config() -> Result<mcp::McpServerConfig, String> {
+    mcp::current_mcp_server_config()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -70,7 +76,8 @@ pub fn run() {
             check_ide_command,
             open_in_file_manager,
             export_workspace_file,
-            import_workspace_file
+            import_workspace_file,
+            get_mcp_server_config
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

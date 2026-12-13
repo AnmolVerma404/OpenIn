@@ -1,6 +1,8 @@
+use std::env;
 use std::io::{self, BufRead, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::launcher;
@@ -505,6 +507,44 @@ impl<B: LaunchBackend> McpServer<B> {
     }
 }
 
+/// Client-ready MCP server launch configuration exposed to the OpenIn desktop UI.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpServerConfig {
+    pub server_name: String,
+    pub command: String,
+    pub args: Vec<String>,
+    pub platform: String,
+}
+
+/// Build an `McpServerConfig` from a resolved executable path and OS platform identifier.
+pub fn build_mcp_server_config(executable_path: &Path, platform: &str) -> McpServerConfig {
+    let raw = executable_path.to_string_lossy();
+    // Strip Windows extended-length UNC prefix (`\\?\`) if present so JSON configs stay clean.
+    let command = raw.strip_prefix(r"\\?\").unwrap_or(&raw).to_string();
+
+    McpServerConfig {
+        server_name: "openin".to_string(),
+        command,
+        args: vec!["--mcp".to_string()],
+        platform: platform.to_string(),
+    }
+}
+
+/// Detect the currently running OpenIn executable path and build its MCP server config.
+pub fn current_mcp_server_config() -> Result<McpServerConfig, String> {
+    let exe = env::current_exe()
+        .map_err(|err| format!("Failed to detect OpenIn executable path: {err}"))?;
+    let platform = if cfg!(target_os = "windows") {
+        "windows"
+    } else if cfg!(target_os = "macos") {
+        "macos"
+    } else {
+        "linux"
+    };
+    Ok(build_mcp_server_config(&exe, platform))
+}
+
 /// Entry point for running OpenIn's headless stdio MCP server.
 pub fn run_mcp_stdio(workspace_override: Option<PathBuf>) -> io::Result<()> {
     let server = McpServer::new(workspace_override);
@@ -786,7 +826,7 @@ mod tests {
 
     use serde_json::{Value, json};
 
-    use super::{LaunchBackend, McpServer, parse_cli_args};
+    use super::{LaunchBackend, McpServer, build_mcp_server_config, parse_cli_args};
     use crate::workspace::IdeInfo;
 
     #[derive(Default)]
@@ -1212,5 +1252,27 @@ mod tests {
         );
 
         cleanup_temp_workspace(&ws_file);
+    }
+
+    #[test]
+    fn builds_clean_mcp_server_config_and_strips_windows_unc_prefix() {
+        let win_cfg = build_mcp_server_config(
+            Path::new(r"\\?\C:\Program Files\OpenIn\OpenIn.exe"),
+            "windows",
+        );
+        assert_eq!(win_cfg.server_name, "openin");
+        assert_eq!(win_cfg.command, r"C:\Program Files\OpenIn\OpenIn.exe");
+        assert_eq!(win_cfg.args, vec!["--mcp"]);
+        assert_eq!(win_cfg.platform, "windows");
+
+        let mac_cfg = build_mcp_server_config(
+            Path::new("/Applications/OpenIn.app/Contents/MacOS/OpenIn"),
+            "macos",
+        );
+        assert_eq!(
+            mac_cfg.command,
+            "/Applications/OpenIn.app/Contents/MacOS/OpenIn"
+        );
+        assert_eq!(mac_cfg.platform, "macos");
     }
 }
