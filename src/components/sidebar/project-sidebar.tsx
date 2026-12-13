@@ -17,6 +17,7 @@ import {
   FolderPlusIcon,
   LayersIcon,
   PinIcon,
+  PlugIcon,
   PlusIcon,
   XIcon,
 } from "lucide-react";
@@ -34,6 +35,7 @@ import { AddByPathDialog } from "@/components/workspace/add-by-path-dialog";
 import { ConfirmDeleteDialog } from "@/components/workspace/confirm-delete-dialog";
 import { CreateGroupDialog } from "@/components/workspace/create-group-dialog";
 import { GroupActionsMenu } from "@/components/workspace/group-actions-menu";
+import { McpSetupDialog } from "@/components/workspace/mcp-setup-dialog";
 import { ProjectActionsMenu } from "@/components/workspace/project-actions-menu";
 import { WorkspaceBackupDialog } from "@/components/workspace/workspace-backup-dialog";
 import { getIdeById } from "@/constants/ides";
@@ -85,6 +87,7 @@ export function ProjectSidebar() {
   const [dragPayload, setDragPayload] = useState<DragPayload | null>(null);
   const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [mcpSetupOpen, setMcpSetupOpen] = useState(false);
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [addByPathOpen, setAddByPathOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<
@@ -751,7 +754,7 @@ export function ProjectSidebar() {
 
       <Separator />
 
-      {/* Sidebar Footer: Theme Switcher, Backup/Restore & Global Default IDE */}
+      {/* Sidebar Footer: Theme Switcher, Backup/Restore, MCP Setup & Global Default IDE */}
       <footer className="flex h-12 shrink-0 items-center justify-between gap-2 px-3">
         <div className="flex items-center gap-1">
           <ThemeToggle />
@@ -765,11 +768,22 @@ export function ProjectSidebar() {
           >
             <DatabaseBackupIcon />
           </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="MCP server setup"
+            title="MCP Server Setup (AI Integration)"
+            onClick={() => setMcpSetupOpen(true)}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <PlugIcon />
+          </Button>
         </div>
         <DefaultIdeSelector />
       </footer>
 
       <WorkspaceBackupDialog open={backupOpen} onOpenChange={setBackupOpen} />
+      <McpSetupDialog open={mcpSetupOpen} onOpenChange={setMcpSetupOpen} />
       <CreateGroupDialog
         open={createGroupOpen}
         onOpenChange={setCreateGroupOpen}
