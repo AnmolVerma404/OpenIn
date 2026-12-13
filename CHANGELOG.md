@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Local Stdio MCP Server (`--mcp`) (#50):**
+  - Added a built-in Model Context Protocol (MCP) JSON-RPC 2.0 server (`src-tauri/src/mcp.rs`) accessible by running OpenIn with `--mcp` (and optional `--workspace <path>`), requiring zero external runtimes.
+  - Exposed 6 read + launch MCP tools (`list_projects`, `list_groups`, `list_ides`, `open_project`, `open_group`, and `open_in_file_manager`) that read `workspace.json` fresh on each request and launch via OpenIn's validated Rust launcher.
 - **Rust Workspace Reader & Smart Resolver for MCP (#48):**
   - Added `src-tauri/src/workspace.rs` to read and sanitize OpenIn's persisted `workspace.json` directly from the OS app data directory (`com.av404.openin/workspace.json`).
   - Implemented deterministic case-insensitive resolution for projects, Workspace Groups, built-in IDEs, IDE aliases (e.g., `VS Code`, `code`, `IntelliJ`, `idea`), saved Custom IDEs, and JetBrains disambiguation.
