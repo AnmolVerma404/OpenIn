@@ -66,6 +66,11 @@ const IDE_SPECS: &[IdeCommandSpec] = &[
     },
 ];
 
+/// Return the allow-listed built-in IDE specifications.
+pub fn builtin_ide_specs() -> &'static [IdeCommandSpec] {
+    IDE_SPECS
+}
+
 /// Look up an allow-listed built-in IDE specification by ID.
 pub fn resolve_ide_spec(ide_id: &str) -> Result<IdeCommandSpec, String> {
     IDE_SPECS

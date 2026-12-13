@@ -1,5 +1,6 @@
 mod backup;
-mod launcher;
+pub mod launcher;
+pub mod workspace;
 
 /// Filters a list of dropped filesystem paths, keeping only existing directories.
 #[tauri::command]
