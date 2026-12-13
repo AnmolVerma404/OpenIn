@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Rust Workspace Reader & Smart Resolver for MCP (#48):**
+  - Added `src-tauri/src/workspace.rs` to read and sanitize OpenIn's persisted `workspace.json` directly from the OS app data directory (`com.av404.openin/workspace.json`).
+  - Implemented deterministic case-insensitive resolution for projects, Workspace Groups, built-in IDEs, IDE aliases (e.g., `VS Code`, `code`, `IntelliJ`, `idea`), saved Custom IDEs, and JetBrains disambiguation.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added
