@@ -1,5 +1,6 @@
 mod backup;
 pub mod launcher;
+pub mod mcp;
 pub mod workspace;
 
 /// Filters a list of dropped filesystem paths, keeping only existing directories.
