@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **In-App MCP Setup Dialog (#49):**
+  - Added Rust `get_mcp_server_config` command (`std::env::current_exe()`) to auto-detect the installed OpenIn executable path and platform.
+  - Added an **MCP Server Setup** dialog in the sidebar footer with one-click **Copy JSON** (for Antigravity, Claude Desktop, Cursor, and Windsurf), one-click **Copy Command** (for Claude Code CLI), available tool overview, and example prompts.
+  - Documented MCP setup and available tools in `README.md`.
 - **Local Stdio MCP Server (`--mcp`) (#50):**
   - Added a built-in Model Context Protocol (MCP) JSON-RPC 2.0 server (`src-tauri/src/mcp.rs`) accessible by running OpenIn with `--mcp` (and optional `--workspace <path>`), requiring zero external runtimes.
   - Exposed 6 read + launch MCP tools (`list_projects`, `list_groups`, `list_ides`, `open_project`, `open_group`, and `open_in_file_manager`) that read `workspace.json` fresh on each request and launch via OpenIn's validated Rust launcher.
