@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Quick Open in File Explorer / Finder Button (#57):**
+  - Added a dedicated OS-aware icon button (*Open in File Explorer*, *Reveal in Finder*, or *Open in File Manager*) directly beside the **Folder Path** container in `ProjectDetails` for one-click access without opening the `...` overflow menu.
+
 ### Fixed
 - **macOS Workspace Group Window Merging (#56):**
   - Fixed Workspace Group launching on macOS so each member folder opens in its own dedicated VS Code / Cursor window instead of merging all folders into a single multi-root window.

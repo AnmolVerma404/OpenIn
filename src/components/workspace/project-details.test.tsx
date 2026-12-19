@@ -158,4 +158,31 @@ describe("ProjectDetails", () => {
 
     openFmSpy.mockRestore();
   });
+
+  it("opens the project folder directly from the quick file manager button next to Folder Path", async () => {
+    const user = userEvent.setup();
+    const openFmSpy = vi
+      .spyOn(fileManager, "openFolderInFileManager")
+      .mockResolvedValue({
+        mode: "opened",
+        message: "Revealed in Finder",
+      });
+
+    renderDetails();
+
+    const first = MOCK_PROJECTS[0];
+    const quickButton = screen.getByRole("button", {
+      name: /open in file explorer|reveal in finder|open in file manager/i,
+    });
+    expect(quickButton).toHaveAttribute("title");
+
+    await user.click(quickButton);
+
+    expect(openFmSpy).toHaveBeenCalledWith(first.path);
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Revealed in Finder",
+    );
+
+    openFmSpy.mockRestore();
+  });
 });
