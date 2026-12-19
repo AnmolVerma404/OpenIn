@@ -174,4 +174,50 @@ describe("openGroupInIde", () => {
     expect(result.failed).toHaveLength(0);
     expect(result.message).toBe("Opened 1 of 1 project in Cursor.");
   });
+
+  it("launches group projects sequentially so macOS does not coalesce concurrent launches", async () => {
+    vi.mocked(tauriCore.isTauri).mockReturnValue(true);
+
+    const events: string[] = [];
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+
+    vi.mocked(tauriCore.invoke)
+      .mockImplementationOnce(async (_cmd, payload) => {
+        events.push(`start:${(payload as { path: string }).path}`);
+        await firstGate;
+        events.push(`end:${(payload as { path: string }).path}`);
+        return "Opened in VS Code";
+      })
+      .mockImplementationOnce(async (_cmd, payload) => {
+        events.push(`start:${(payload as { path: string }).path}`);
+        return "Opened in VS Code";
+      });
+
+    const pending = openGroupInIde(
+      [
+        { id: "p1", name: "Frontend", path: "/Users/dev/frontend" },
+        { id: "p2", name: "Backend", path: "/Users/dev/backend" },
+      ],
+      "vscode",
+      [],
+    );
+
+    // Wait a microtask and confirm second project has not started before first settles.
+    await Promise.resolve();
+    expect(events).toEqual(["start:/Users/dev/frontend"]);
+
+    releaseFirst();
+    const result = await pending;
+
+    expect(events).toEqual([
+      "start:/Users/dev/frontend",
+      "end:/Users/dev/frontend",
+      "start:/Users/dev/backend",
+    ]);
+    expect(result.succeeded).toBe(2);
+    expect(result.failed).toHaveLength(0);
+  });
 });
