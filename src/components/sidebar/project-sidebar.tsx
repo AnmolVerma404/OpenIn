@@ -19,12 +19,14 @@ import {
   PinIcon,
   PlugIcon,
   PlusIcon,
+  RotateCcwIcon,
   XIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { openFolderInFileManager } from "@/lib/file-manager";
 import { pickProjectFolders } from "@/lib/folder-picker";
 import { openGroupInIde } from "@/lib/tauri-launcher";
+import { isDevWorkspaceMode } from "@/lib/workspace-storage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -77,6 +79,10 @@ export function ProjectSidebar() {
   );
   const reorderProjects = useProjectStore((state) => state.reorderProjects);
   const reorderGroups = useProjectStore((state) => state.reorderGroups);
+  const resetToDevDemoWorkspace = useProjectStore(
+    (state) => state.resetToDevDemoWorkspace,
+  );
+  const devWorkspaceMode = isDevWorkspaceMode();
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState("");
@@ -614,7 +620,30 @@ export function ProjectSidebar() {
           <OpenInLogo className="size-7" />
           <span className="text-sm font-semibold tracking-tight">OpenIn</span>
         </div>
-        <Badge variant="secondary">{projects.length}</Badge>
+        <div className="flex items-center gap-1.5">
+          {devWorkspaceMode && (
+            <>
+              <Badge
+                variant="outline"
+                title="Dev mode uses isolated workspace.dev.json"
+                className="font-mono text-[10px]"
+              >
+                DEV
+              </Badge>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Reset dev demo workspace"
+                title="Reset dev demo workspace (workspace.dev.json)"
+                onClick={resetToDevDemoWorkspace}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <RotateCcwIcon />
+              </Button>
+            </>
+          )}
+          <Badge variant="secondary">{projects.length}</Badge>
+        </div>
       </header>
 
       <Separator />

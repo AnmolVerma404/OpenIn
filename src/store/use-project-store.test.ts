@@ -383,4 +383,29 @@ describe("useProjectStore", () => {
     useProjectStore.getState().reorderProjects(p3, p1);
     expect(useProjectStore.getState().projects.map((p) => p.id)).toEqual([p3, p1, p2]);
   });
+
+  it("resets store to generic dev demo workspace with Test Group 1 and Folder 1..4", () => {
+    useProjectStore.getState().setProjects([
+      { id: "temp", name: "Temporary", path: "/Users/dev/temp" },
+    ]);
+
+    useProjectStore.getState().resetToDevDemoWorkspace();
+
+    const state = useProjectStore.getState();
+    expect(state.projects.map((p) => p.name)).toEqual([
+      "Folder 1",
+      "Folder 2",
+      "Folder 3",
+      "Folder 4",
+    ]);
+    expect(state.groups).toHaveLength(1);
+    expect(state.groups[0].name).toBe("Test Group 1");
+    expect(state.groups[0].projectIds).toEqual([
+      "demo-folder-1",
+      "demo-folder-2",
+      "demo-folder-3",
+    ]);
+    expect(state.selectedProjectId).toBe("demo-folder-1");
+    expect(state.selectedGroupId).toBeNull();
+  });
 });
