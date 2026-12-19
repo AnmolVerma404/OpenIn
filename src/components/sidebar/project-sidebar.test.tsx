@@ -218,4 +218,49 @@ describe("ProjectSidebar", () => {
       screen.getByRole("list", { name: "Group 2 folders" }),
     ).toBeInTheDocument();
   });
+
+  it("adds a folder to a group directly from the group overflow menu and expands it", async () => {
+    const user = userEvent.setup();
+    const initialProject = MOCK_PROJECTS[0];
+    const projectToAdd = MOCK_PROJECTS[1];
+
+    useProjectStore.getState().addGroup({
+      name: "Frontend Stack",
+      projectIds: [initialProject.id],
+    });
+
+    renderSidebar();
+
+    // Collapse the group first to verify adding a folder auto-expands it
+    await user.click(
+      screen.getByRole("button", { name: "Collapse Frontend Stack" }),
+    );
+    expect(
+      screen.queryByRole("list", { name: "Frontend Stack folders" }),
+    ).not.toBeInTheDocument();
+
+    // Open the group's three-dot overflow menu and click Add Folder
+    await user.click(
+      screen.getByRole("button", {
+        name: "More actions for group Frontend Stack",
+      }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: /add folder/i }),
+    );
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: `Add ${projectToAdd.name} to Frontend Stack`,
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: /^done$/i }));
+
+    expect(
+      useProjectStore.getState().groups[0].projectIds,
+    ).toEqual([initialProject.id, projectToAdd.id]);
+    expect(
+      screen.getByRole("list", { name: "Frontend Stack folders" }),
+    ).toHaveTextContent(projectToAdd.name);
+  });
 });

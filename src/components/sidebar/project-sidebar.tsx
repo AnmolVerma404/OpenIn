@@ -32,6 +32,7 @@ import { OpenInLogo } from "@/components/brand/openin-logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { DefaultIdeSelector } from "@/components/ide/default-ide-selector";
 import { AddByPathDialog } from "@/components/workspace/add-by-path-dialog";
+import { AddFolderToGroupDialog } from "@/components/workspace/add-folder-to-group-dialog";
 import { ConfirmDeleteDialog } from "@/components/workspace/confirm-delete-dialog";
 import { CreateGroupDialog } from "@/components/workspace/create-group-dialog";
 import { GroupActionsMenu } from "@/components/workspace/group-actions-menu";
@@ -90,6 +91,7 @@ export function ProjectSidebar() {
   const [mcpSetupOpen, setMcpSetupOpen] = useState(false);
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [addByPathOpen, setAddByPathOpen] = useState(false);
+  const [addFolderGroupId, setAddFolderGroupId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<
     | { kind: "project"; id: string; name: string }
     | { kind: "group"; id: string; name: string }
@@ -574,6 +576,7 @@ export function ProjectSidebar() {
                   group.defaultIde,
                 ).catch(() => {});
               }}
+              onAddFolder={() => setAddFolderGroupId(group.id)}
               onRename={() => startEditingGroup(group.id, group.name)}
               onDelete={() =>
                 setPendingDelete({
@@ -787,6 +790,24 @@ export function ProjectSidebar() {
       <CreateGroupDialog
         open={createGroupOpen}
         onOpenChange={setCreateGroupOpen}
+      />
+      <AddFolderToGroupDialog
+        groupId={addFolderGroupId}
+        onOpenChange={(open) => {
+          if (!open) {
+            setAddFolderGroupId(null);
+          }
+        }}
+        onFolderAdded={(targetGroupId) => {
+          setCollapsedGroupIds((prev) => {
+            if (!prev.has(targetGroupId)) {
+              return prev;
+            }
+            const next = new Set(prev);
+            next.delete(targetGroupId);
+            return next;
+          });
+        }}
       />
       <AddByPathDialog open={addByPathOpen} onOpenChange={setAddByPathOpen} />
       <ConfirmDeleteDialog
