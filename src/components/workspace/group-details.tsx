@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import { useTheme } from "@/components/theme/theme-provider";
+import { AddFolderToGroupDialog } from "@/components/workspace/add-folder-to-group-dialog";
 import { ConfirmDeleteDialog } from "@/components/workspace/confirm-delete-dialog";
 import { GroupActionsMenu } from "@/components/workspace/group-actions-menu";
 import {
@@ -64,6 +65,7 @@ export function GroupDetails() {
   const [isEditingName, setIsEditingName] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [addFolderDialogOpen, setAddFolderDialogOpen] = useState(false);
   const [isLaunching, setIsLaunching] = useState(false);
   const [launchFeedback, setLaunchFeedback] =
     useState<GroupLaunchFeedback | null>(null);
@@ -239,6 +241,7 @@ export function GroupDetails() {
                   group={selectedGroup}
                   triggerSize="icon-sm"
                   onOpenAll={() => void handleOpenAll()}
+                  onAddFolder={() => setAddFolderDialogOpen(true)}
                   onRename={handleStartRename}
                   onDelete={() => setConfirmDeleteOpen(true)}
                 />
@@ -488,6 +491,11 @@ export function GroupDetails() {
           </div>
         </div>
       </section>
+
+      <AddFolderToGroupDialog
+        groupId={addFolderDialogOpen ? selectedGroup.id : null}
+        onOpenChange={setAddFolderDialogOpen}
+      />
 
       <ConfirmDeleteDialog
         open={confirmDeleteOpen}

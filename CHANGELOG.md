@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Add Folder Action in Workspace Group Menu (#60):**
+  - Added an **Add Folder** option directly inside each Workspace Group's `...` overflow menu (`GroupActionsMenu`) so users can add saved projects or browse for new folders from disk directly into a group without opening `GroupDetails` first.
+  - Automatically expands the target group in the sidebar when a folder is added.
 - **Quick Open in File Explorer / Finder Button (#57):**
   - Added a dedicated OS-aware icon button (*Open in File Explorer*, *Reveal in Finder*, or *Open in File Manager*) directly beside the **Folder Path** container in `ProjectDetails` for one-click access without opening the `...` overflow menu.
 

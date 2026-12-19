@@ -1,5 +1,6 @@
 import {
   ExternalLinkIcon,
+  FolderPlusIcon,
   MoreHorizontalIcon,
   PencilIcon,
   Trash2Icon,
@@ -19,6 +20,7 @@ import type { ProjectGroup } from "@/types/project";
 export interface GroupActionsMenuProps {
   group: ProjectGroup;
   onOpenAll: () => void;
+  onAddFolder: () => void;
   onRename: () => void;
   onDelete: () => void;
   triggerSize?: "icon-xs" | "icon-sm";
@@ -28,11 +30,12 @@ export interface GroupActionsMenuProps {
 
 /**
  * Consolidated three-dot (`...`) overflow menu for Workspace Group actions:
- * Open All, Rename, and Delete Group — matching `ProjectActionsMenu`.
+ * Open All, Add Folder, Rename, and Delete Group — matching `ProjectActionsMenu`.
  */
 export function GroupActionsMenu({
   group,
   onOpenAll,
+  onAddFolder,
   onRename,
   onDelete,
   triggerSize = "icon-xs",
@@ -67,6 +70,10 @@ export function GroupActionsMenu({
           >
             <ExternalLinkIcon aria-hidden="true" />
             <span>Open All ({group.projectIds.length})</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onAddFolder}>
+            <FolderPlusIcon aria-hidden="true" />
+            <span>Add Folder</span>
           </DropdownMenuItem>
           <DropdownMenuItem onClick={onRename}>
             <PencilIcon aria-hidden="true" />
