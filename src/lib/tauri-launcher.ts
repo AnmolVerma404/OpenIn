@@ -124,9 +124,11 @@ export async function testIdeCommand(
 }
 
 /**
- * Launch every project folder in a workspace group simultaneously, using either
+ * Launch every project folder in a workspace group sequentially, using either
  * the group's chosen `ideOverride` or each project's own resolved IDE.
- * Aggregates per-folder successes and failures so one missing folder never blocks the rest.
+ * Running sequentially avoids macOS LaunchServices / Electron coalescing concurrent
+ * folder launches into a single multi-root window, while catching per-folder errors
+ * so one missing folder never blocks the rest.
  */
 export async function openGroupInIde(
   projects: readonly Project[],
@@ -145,33 +147,25 @@ export async function openGroupInIde(
     };
   }
 
-  const results = await Promise.allSettled(
-    projects.map((project) => {
-      const targetIdeId =
-        ideOverride ?? resolveProjectIde(project, globalDefaultIde, customIdes);
-      const targetCustomIde = customIdes.find((ide) => ide.id === targetIdeId);
-      return openProjectInIde(project.path, targetIdeId, targetCustomIde);
-    }),
-  );
-
   const failed: GroupLaunchFailure[] = [];
   let succeeded = 0;
 
-  results.forEach((result, index) => {
-    const project = projects[index];
-    if (result.status === "fulfilled") {
+  for (const project of projects) {
+    const targetIdeId =
+      ideOverride ?? resolveProjectIde(project, globalDefaultIde, customIdes);
+    const targetCustomIde = customIdes.find((ide) => ide.id === targetIdeId);
+
+    try {
+      await openProjectInIde(project.path, targetIdeId, targetCustomIde);
       succeeded += 1;
-    } else {
+    } catch (error) {
       failed.push({
         projectId: project.id,
         projectName: project.name,
-        error: formatErrorDetail(
-          result.reason,
-          `Failed to launch ${project.name}.`,
-        ),
+        error: formatErrorDetail(error, `Failed to launch ${project.name}.`),
       });
     }
-  });
+  }
 
   const total = projects.length;
   const projectWord = total === 1 ? "project" : "projects";

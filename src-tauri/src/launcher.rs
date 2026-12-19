@@ -22,6 +22,8 @@ pub struct IdeCommandSpec {
     pub cli: &'static str,
     #[allow(dead_code)]
     pub macos_app_name: &'static str,
+    /// Optional flag passed before the folder path so each project opens in its own window.
+    pub new_window_flag: Option<&'static str>,
 }
 
 /// Resolved built-in or user-defined IDE launch configuration.
@@ -31,6 +33,7 @@ pub struct ResolvedIde {
     pub cli: String,
     #[allow(dead_code)]
     pub macos_app_name: Option<String>,
+    pub new_window_flag: Option<&'static str>,
 }
 
 const IDE_SPECS: &[IdeCommandSpec] = &[
@@ -39,30 +42,35 @@ const IDE_SPECS: &[IdeCommandSpec] = &[
         display_name: "VS Code",
         cli: "code",
         macos_app_name: "Visual Studio Code",
+        new_window_flag: Some("--new-window"),
     },
     IdeCommandSpec {
         id: "cursor",
         display_name: "Cursor",
         cli: "cursor",
         macos_app_name: "Cursor",
+        new_window_flag: Some("--new-window"),
     },
     IdeCommandSpec {
         id: "webstorm",
         display_name: "WebStorm",
         cli: "webstorm",
         macos_app_name: "WebStorm",
+        new_window_flag: None,
     },
     IdeCommandSpec {
         id: "intellij",
         display_name: "IntelliJ IDEA",
         cli: "idea",
         macos_app_name: "IntelliJ IDEA",
+        new_window_flag: None,
     },
     IdeCommandSpec {
         id: "zed",
         display_name: "Zed",
         cli: "zed",
         macos_app_name: "Zed",
+        new_window_flag: None,
     },
 ];
 
@@ -122,6 +130,7 @@ pub fn resolve_launch_target(
             display_name: spec.display_name.to_string(),
             cli: spec.cli.to_string(),
             macos_app_name: Some(spec.macos_app_name.to_string()),
+            new_window_flag: spec.new_window_flag,
         });
     }
 
@@ -142,6 +151,7 @@ pub fn resolve_launch_target(
             display_name,
             cli,
             macos_app_name: sanitized_macos_app,
+            new_window_flag: None,
         });
     }
 
@@ -234,7 +244,78 @@ pub fn resolve_executable(cli: &str) -> Option<PathBuf> {
         }
     }
 
+    #[cfg(target_os = "macos")]
+    {
+        for dir in macos_standard_cli_dirs(env::var_os("HOME").map(PathBuf::from).as_deref()) {
+            let full = dir.join(cli);
+            if full.is_file() {
+                return Some(full);
+            }
+        }
+    }
+
     None
+}
+
+/// Standard macOS CLI directories that GUI apps launched from Finder/Dock do not inherit in `PATH`.
+#[cfg(any(target_os = "macos", test))]
+fn macos_standard_cli_dirs(home_dir: Option<&Path>) -> Vec<PathBuf> {
+    let mut dirs = vec![
+        PathBuf::from("/opt/homebrew/bin"),
+        PathBuf::from("/usr/local/bin"),
+    ];
+    if let Some(home) = home_dir {
+        dirs.push(home.join(".local").join("bin"));
+    }
+    dirs
+}
+
+/// Candidate CLI paths inside macOS `.app` bundles (e.g. VS Code / Cursor's bundled `code` / `cursor` CLI).
+/// Resolving these directly lets OpenIn pass `--new-window` instead of falling back to `open -a`,
+/// which macOS LaunchServices otherwise coalesces into a single multi-root window during group launches.
+#[cfg(any(target_os = "macos", test))]
+fn macos_app_bundle_cli_candidates(
+    cli: &str,
+    macos_app_name: &str,
+    home_dir: Option<&Path>,
+) -> Vec<PathBuf> {
+    let bundle_name = if macos_app_name.ends_with(".app") {
+        macos_app_name.to_string()
+    } else {
+        format!("{macos_app_name}.app")
+    };
+
+    let mut roots = vec![PathBuf::from("/Applications")];
+    if let Some(home) = home_dir {
+        roots.push(home.join("Applications"));
+    }
+
+    let mut candidates = Vec::new();
+    for root in roots {
+        let app_dir = root.join(&bundle_name).join("Contents");
+        candidates.push(app_dir.join("Resources").join("app").join("bin").join(cli));
+        candidates.push(app_dir.join("MacOS").join(cli));
+    }
+    candidates
+}
+
+#[cfg(target_os = "macos")]
+fn resolve_macos_app_bundle_cli(cli: &str, macos_app_name: Option<&str>) -> Option<PathBuf> {
+    let app_name = macos_app_name?;
+    let home = env::var_os("HOME").map(PathBuf::from);
+    macos_app_bundle_cli_candidates(cli, app_name, home.as_deref())
+        .into_iter()
+        .find(|candidate| candidate.is_file())
+}
+
+/// Build the CLI argument list passed to a resolved editor executable (optional new-window flag + folder path).
+fn build_cli_launch_args<'a>(new_window_flag: Option<&'a str>, dir_str: &'a str) -> Vec<&'a str> {
+    let mut args = Vec::with_capacity(2);
+    if let Some(flag) = new_window_flag {
+        args.push(flag);
+    }
+    args.push(dir_str);
+    args
 }
 
 /// Validate a CLI command and check whether it exists on `PATH` or as an executable file.
@@ -250,13 +331,20 @@ pub fn check_ide_command(command: &str) -> Result<String, String> {
 
 /// Build the raw argument string passed to `cmd.exe /D /S /C`.
 /// With `/S`, `cmd.exe` always strips the single outer pair of quotes, leaving:
-/// `"<resolved_exe>" "<dir_path>"` — which works reliably even when both paths contain spaces.
+/// `"<resolved_exe>" [flag] "<dir_path>"` — which works reliably even when both paths contain spaces.
 #[cfg(any(target_os = "windows", test))]
-fn build_windows_batch_raw_arg(resolved_exe: &str, dir_str: &str) -> Result<String, String> {
+fn build_windows_batch_raw_arg(
+    resolved_exe: &str,
+    new_window_flag: Option<&str>,
+    dir_str: &str,
+) -> Result<String, String> {
     if resolved_exe.contains('"') || dir_str.contains('"') {
         return Err("Executable or folder path cannot contain quote characters.".to_string());
     }
-    Ok(format!("\"\"{resolved_exe}\" \"{dir_str}\"\""))
+    match new_window_flag {
+        Some(flag) => Ok(format!("\"\"{resolved_exe}\" {flag} \"{dir_str}\"\"")),
+        None => Ok(format!("\"\"{resolved_exe}\" \"{dir_str}\"\"")),
+    }
 }
 
 /// Spawn a command and briefly verify it did not exit immediately with a non-zero status.
@@ -353,13 +441,17 @@ pub fn launch_in_ide(
             .unwrap_or(false);
 
         let mut cmd = if is_batch {
-            let raw_arg = build_windows_batch_raw_arg(&resolved.to_string_lossy(), &dir_str)?;
+            let raw_arg = build_windows_batch_raw_arg(
+                &resolved.to_string_lossy(),
+                spec.new_window_flag,
+                &dir_str,
+            )?;
             let mut c = Command::new("cmd");
             c.args(["/D", "/S", "/C"]).raw_arg(raw_arg);
             c
         } else {
             let mut c = Command::new(&resolved);
-            c.arg(&dir_str);
+            c.args(build_cli_launch_args(spec.new_window_flag, &dir_str));
             c
         };
 
@@ -369,9 +461,12 @@ pub fn launch_in_ide(
 
     #[cfg(target_os = "macos")]
     {
-        let mut cmd = if let Some(resolved) = resolve_executable(&spec.cli) {
+        let resolved_cli = resolve_executable(&spec.cli)
+            .or_else(|| resolve_macos_app_bundle_cli(&spec.cli, spec.macos_app_name.as_deref()));
+
+        let cmd = if let Some(resolved) = resolved_cli {
             let mut c = Command::new(resolved);
-            c.arg(&dir_str);
+            c.args(build_cli_launch_args(spec.new_window_flag, &dir_str));
             c
         } else if let Some(app_name) = spec.macos_app_name.as_deref() {
             let mut c = Command::new("open");
@@ -397,7 +492,7 @@ pub fn launch_in_ide(
         })?;
 
         let mut cmd = Command::new(resolved);
-        cmd.arg(&dir_str);
+        cmd.args(build_cli_launch_args(spec.new_window_flag, &dir_str));
         spawn_and_check_launch(cmd, &spec.display_name, false)
     }
 }
@@ -462,11 +557,13 @@ pub fn filter_existing_directories(paths: Vec<String>) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        build_windows_batch_raw_arg, check_ide_command, filter_existing_directories,
+        build_cli_launch_args, build_windows_batch_raw_arg, check_ide_command,
+        filter_existing_directories, macos_app_bundle_cli_candidates, macos_standard_cli_dirs,
         resolve_ide_spec, resolve_launch_target, validate_custom_command,
         validate_existing_directory, validate_launch_request,
     };
     use std::fs;
+    use std::path::{Path, PathBuf};
 
     #[test]
     fn resolves_known_ides_and_rejects_unknown_ones() {
@@ -634,6 +731,7 @@ mod tests {
     fn builds_safe_windows_batch_command_line_with_spaces() {
         let raw = build_windows_batch_raw_arg(
             "C:\\Users\\Dev\\Microsoft VS Code\\bin\\code.cmd",
+            None,
             "C:\\Projects\\My App\\Frontend",
         )
         .expect("should format valid paths with spaces");
@@ -641,7 +739,60 @@ mod tests {
             raw,
             "\"\"C:\\Users\\Dev\\Microsoft VS Code\\bin\\code.cmd\" \"C:\\Projects\\My App\\Frontend\"\""
         );
-        assert!(build_windows_batch_raw_arg("code.cmd", "C:\\Bad\"Path").is_err());
+
+        let with_flag = build_windows_batch_raw_arg(
+            "C:\\Users\\Dev\\Microsoft VS Code\\bin\\code.cmd",
+            Some("--new-window"),
+            "C:\\Projects\\My App\\Frontend",
+        )
+        .expect("should format valid paths with spaces and new-window flag");
+        assert_eq!(
+            with_flag,
+            "\"\"C:\\Users\\Dev\\Microsoft VS Code\\bin\\code.cmd\" --new-window \"C:\\Projects\\My App\\Frontend\"\""
+        );
+
+        assert!(build_windows_batch_raw_arg("code.cmd", None, "C:\\Bad\"Path").is_err());
+    }
+
+    #[test]
+    fn builds_cli_launch_args_and_macos_bundle_cli_candidates() {
+        assert_eq!(
+            build_cli_launch_args(Some("--new-window"), "/Users/dev/frontend"),
+            vec!["--new-window", "/Users/dev/frontend"]
+        );
+        assert_eq!(
+            build_cli_launch_args(None, "/Users/dev/frontend"),
+            vec!["/Users/dev/frontend"]
+        );
+
+        assert_eq!(
+            resolve_ide_spec("vscode").unwrap().new_window_flag,
+            Some("--new-window")
+        );
+        assert_eq!(
+            resolve_ide_spec("cursor").unwrap().new_window_flag,
+            Some("--new-window")
+        );
+        assert_eq!(resolve_ide_spec("webstorm").unwrap().new_window_flag, None);
+
+        let home = Path::new("/Users/dev");
+        let std_dirs = macos_standard_cli_dirs(Some(home));
+        assert_eq!(
+            std_dirs,
+            vec![
+                PathBuf::from("/opt/homebrew/bin"),
+                PathBuf::from("/usr/local/bin"),
+                PathBuf::from("/Users/dev/.local/bin"),
+            ]
+        );
+
+        let candidates = macos_app_bundle_cli_candidates("code", "Visual Studio Code", Some(home));
+        assert!(candidates.contains(&PathBuf::from(
+            "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
+        )));
+        assert!(candidates.contains(&PathBuf::from(
+            "/Users/dev/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
+        )));
     }
 
     #[cfg(target_os = "windows")]

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **macOS Workspace Group Window Merging (#56):**
+  - Fixed Workspace Group launching on macOS so each member folder opens in its own dedicated VS Code / Cursor window instead of merging all folders into a single multi-root window.
+  - Extended macOS executable resolution in `src-tauri/src/launcher.rs` to check standard CLI directories (`/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`) and bundled `.app` CLIs (such as `/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code` and `/Applications/Cursor.app/Contents/Resources/app/bin/cursor`), passed `--new-window` for VS Code and Cursor launches, and changed `openGroupInIde()` to launch group folders sequentially.
+
 ## [0.6.0] - 2026-12-13
 
 ### Added
