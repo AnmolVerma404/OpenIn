@@ -7,13 +7,17 @@ import {
   ExternalLinkIcon,
   FolderGit2Icon,
   FolderInputIcon,
+  FolderOpenIcon,
   FolderPlusIcon,
   Loader2Icon,
   PinIcon,
   SlidersHorizontalIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { openFolderInFileManager } from "@/lib/file-manager";
+import {
+  getFileManagerActionLabel,
+  openFolderInFileManager,
+} from "@/lib/file-manager";
 import { pickProjectFolders } from "@/lib/folder-picker";
 import { openProjectInIde } from "@/lib/tauri-launcher";
 import { Badge } from "@/components/ui/badge";
@@ -90,6 +94,7 @@ export function ProjectDetails() {
   }, [selectedProjectId]);
 
   const globalIdeDef = getIdeById(defaultIde, customIdes);
+  const fileManagerLabel = getFileManagerActionLabel();
 
   const handleCopyPath = async (projectPath: string) => {
     try {
@@ -277,21 +282,36 @@ export function ProjectDetails() {
             <span className="text-xs font-medium text-muted-foreground">
               Folder Path
             </span>
-            <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2">
-              <code
-                data-testid="project-path"
-                className="min-w-0 flex-1 truncate font-mono text-xs text-foreground select-text"
-                title={selectedProject.path}
-              >
-                {selectedProject.path}
-              </code>
+            <div className="flex items-center gap-2">
+              <div className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2">
+                <code
+                  data-testid="project-path"
+                  className="min-w-0 flex-1 truncate font-mono text-xs text-foreground select-text"
+                  title={selectedProject.path}
+                >
+                  {selectedProject.path}
+                </code>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="Copy folder path"
+                  title="Copy folder path"
+                  onClick={() => handleCopyPath(selectedProject.path)}
+                >
+                  {copiedPath ? <CheckIcon /> : <CopyIcon />}
+                </Button>
+              </div>
               <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label="Copy folder path"
-                onClick={() => handleCopyPath(selectedProject.path)}
+                variant="outline"
+                size="icon"
+                className="size-10 shrink-0 rounded-lg"
+                aria-label={fileManagerLabel}
+                title={fileManagerLabel}
+                onClick={() =>
+                  void handleOpenInFileManager(selectedProject.path)
+                }
               >
-                {copiedPath ? <CheckIcon /> : <CopyIcon />}
+                <FolderOpenIcon className="size-4" aria-hidden="true" />
               </Button>
             </div>
           </div>
