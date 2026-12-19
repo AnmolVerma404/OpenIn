@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Isolated Dev Workspace Storage & Generic Demo Seed (#62):**
+  - Isolated local development (`npm run dev` and `npm run tauri dev`) to use `workspace.dev.json` (`openin-workspace-dev` in browser preview) so local testing and screenshots never touch or expose the installed app's production `workspace.json`.
+  - Automatically seeds clean generic demo data (`Test Group 1` with `Folder 1`, `Folder 2`, `Folder 3`, plus standalone `Folder 4`) on first dev launch, adds a dev-only `DEV` indicator and **Reset Demo** button in the sidebar, and adds `.dev-workspace/` to `.gitignore`.
 - **Add Folder Action in Workspace Group Menu (#60):**
   - Added an **Add Folder** option directly inside each Workspace Group's `...` overflow menu (`GroupActionsMenu`) so users can add saved projects or browse for new folders from disk directly into a group without opening `GroupDetails` first.
   - Automatically expands the target group in the sidebar when a folder is added.

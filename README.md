@@ -135,7 +135,7 @@ npm install
 # Run frontend in browser (Vite dev server)
 npm run dev
 
-# Run native Tauri desktop app in dev mode
+# Run native Tauri desktop app in dev mode (uses isolated workspace.dev.json with generic demo data)
 npm run tauri dev
 
 # Run frontend unit & integration tests

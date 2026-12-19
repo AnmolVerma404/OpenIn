@@ -27,3 +27,6 @@ dist-ssr
 .agents/local/
 .agents/rules/local-*.md
 
+# Local dev sandbox folders (never committed)
+.dev-workspace/
+
