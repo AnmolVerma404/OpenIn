@@ -72,9 +72,9 @@ export function AddFolderToGroupDialog({
 
   return (
     <Dialog open={group !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>
+      <DialogContent className="grid-cols-1 overflow-hidden sm:max-w-lg">
+        <DialogHeader className="min-w-0 pr-6">
+          <DialogTitle className="truncate">
             Add Folder to {group ? `"${group.name}"` : "Group"}
           </DialogTitle>
           <DialogDescription>
@@ -83,7 +83,7 @@ export function AddFolderToGroupDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-3">
           <Button
             type="button"
             variant="outline"
@@ -96,7 +96,7 @@ export function AddFolderToGroupDialog({
 
           <Separator />
 
-          <div className="flex flex-col gap-2">
+          <div className="flex min-w-0 flex-col gap-2">
             <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
               Saved Projects
             </span>
@@ -112,12 +112,12 @@ export function AddFolderToGroupDialog({
             ) : (
               <ul
                 aria-label="Available saved projects"
-                className="flex max-h-56 flex-col gap-1.5 overflow-y-auto pr-1"
+                className="flex max-h-56 min-w-0 flex-col gap-1.5 overflow-x-hidden overflow-y-auto pr-1"
               >
                 {availableProjects.map((project) => (
                   <li
                     key={project.id}
-                    className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/30 px-3 py-2"
+                    className="flex min-w-0 items-center gap-2.5 rounded-lg border border-border bg-muted/30 px-3 py-2"
                   >
                     <FolderIcon
                       className="size-4 shrink-0 text-muted-foreground"
@@ -138,6 +138,7 @@ export function AddFolderToGroupDialog({
                       type="button"
                       size="xs"
                       variant="secondary"
+                      className="shrink-0"
                       aria-label={`Add ${project.name} to ${group?.name ?? "group"}`}
                       onClick={() => handleAddExistingProject(project.id)}
                     >
