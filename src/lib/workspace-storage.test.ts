@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { loadWorkspace, saveWorkspace } from "./workspace-storage";
+import { createDevDemoWorkspace } from "./dev-demo-workspace";
+import {
+  getWorkspaceStorageConfig,
+  isDevWorkspaceMode,
+  loadWorkspace,
+  saveWorkspace,
+} from "./workspace-storage";
 
 describe("workspace-storage", () => {
   it("returns null when no workspace is persisted yet", async () => {
@@ -108,5 +114,54 @@ describe("workspace-storage", () => {
         defaultIde: "cursor",
       },
     ]);
+  });
+
+  it("isolates dev storage from production storage and builds generic demo seed data", async () => {
+    expect(isDevWorkspaceMode({ DEV: true, MODE: "development" })).toBe(true);
+    expect(isDevWorkspaceMode({ DEV: true, MODE: "test" })).toBe(false);
+    expect(isDevWorkspaceMode({ DEV: false, MODE: "production" })).toBe(false);
+
+    expect(getWorkspaceStorageConfig(true)).toEqual({
+      tauriStoreFile: "workspace.dev.json",
+      localStorageKey: "openin-workspace-dev",
+    });
+    expect(getWorkspaceStorageConfig(false)).toEqual({
+      tauriStoreFile: "workspace.json",
+      localStorageKey: "openin-workspace",
+    });
+
+    await saveWorkspace(
+      {
+        defaultIde: "vscode",
+        customIdes: [],
+        projects: [{ id: "prod-1", name: "Real App", path: "/Users/dev/real" }],
+        groups: [],
+      },
+      false,
+    );
+
+    const demo = createDevDemoWorkspace("Windows");
+    expect(demo.groups).toHaveLength(1);
+    expect(demo.groups?.[0].name).toBe("Test Group 1");
+    expect(demo.projects.map((p) => p.name)).toEqual([
+      "Folder 1",
+      "Folder 2",
+      "Folder 3",
+      "Folder 4",
+    ]);
+    expect(demo.projects[0].path).toBe("C:\\Projects\\Folder 1");
+
+    await saveWorkspace(demo, true);
+
+    const prodLoaded = await loadWorkspace(false);
+    const devLoaded = await loadWorkspace(true);
+    expect(prodLoaded?.projects.map((p) => p.name)).toEqual(["Real App"]);
+    expect(devLoaded?.projects.map((p) => p.name)).toEqual([
+      "Folder 1",
+      "Folder 2",
+      "Folder 3",
+      "Folder 4",
+    ]);
+    expect(devLoaded?.groups?.[0].name).toBe("Test Group 1");
   });
 });

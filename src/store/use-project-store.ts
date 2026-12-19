@@ -6,13 +6,18 @@ import {
   normalizeProjectPath,
   validateIdeCommandInput,
 } from "@/constants/ides";
+import { createDevDemoWorkspace } from "@/lib/dev-demo-workspace";
 import {
   applyWorkspaceBackup,
   type ImportMode,
   type WorkspaceBackupFile,
   type WorkspaceImportSummary,
 } from "@/lib/workspace-backup";
-import { loadWorkspace, saveWorkspace } from "@/lib/workspace-storage";
+import {
+  isDevWorkspaceMode,
+  loadWorkspace,
+  saveWorkspace,
+} from "@/lib/workspace-storage";
 import type {
   CustomIdeDefinition,
   CustomIdeUpdate,
@@ -92,6 +97,8 @@ export interface ProjectStoreState {
   ) => WorkspaceImportSummary;
   /** Replace the full project list (used when hydrating or resetting). */
   setProjects: (projects: Project[]) => void;
+  /** Reset the isolated dev workspace back to clean generic demo data (`Test Group 1` + `Folder 1..4`). */
+  resetToDevDemoWorkspace: () => void;
   /** Reset store state back to initial defaults (useful for tests). */
   reset: () => void;
 }
@@ -156,6 +163,26 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   hydrate: async () => {
     const persisted = await loadWorkspace();
     if (!persisted) {
+      if (isDevWorkspaceMode()) {
+        const demo = createDevDemoWorkspace();
+        persistCurrentState({
+          projects: demo.projects,
+          defaultIde: demo.defaultIde,
+          customIdes: demo.customIdes,
+          groups: demo.groups ?? [],
+        });
+        set({
+          projects: demo.projects,
+          groups: demo.groups ?? [],
+          defaultIde: demo.defaultIde,
+          customIdes: demo.customIdes,
+          selectedProjectId: demo.projects[0]?.id ?? null,
+          selectedGroupId: null,
+          isHydrated: true,
+        });
+        return;
+      }
+
       set({ isHydrated: true });
       return;
     }
@@ -866,6 +893,25 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
             ? state.selectedProjectId
             : (normalized[0]?.id ?? null),
       };
+    });
+  },
+
+  resetToDevDemoWorkspace: () => {
+    const demo = createDevDemoWorkspace();
+    persistCurrentState({
+      projects: demo.projects,
+      defaultIde: demo.defaultIde,
+      customIdes: demo.customIdes,
+      groups: demo.groups ?? [],
+    });
+    set({
+      projects: demo.projects,
+      groups: demo.groups ?? [],
+      defaultIde: demo.defaultIde,
+      customIdes: demo.customIdes,
+      selectedProjectId: demo.projects[0]?.id ?? null,
+      selectedGroupId: null,
+      isHydrated: true,
     });
   },
 

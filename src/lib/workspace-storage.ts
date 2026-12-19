@@ -21,11 +21,43 @@ export interface PersistedWorkspace {
   groups?: ProjectGroup[];
 }
 
-const TAURI_STORE_FILE = "workspace.json";
-const LOCAL_STORAGE_KEY = "openin-workspace";
+const PROD_TAURI_STORE_FILE = "workspace.json";
+const DEV_TAURI_STORE_FILE = "workspace.dev.json";
+const PROD_LOCAL_STORAGE_KEY = "openin-workspace";
+const DEV_LOCAL_STORAGE_KEY = "openin-workspace-dev";
 const BUILT_IN_IDE_IDS = new Set<string>(SUPPORTED_IDES.map((ide) => ide.id));
 
-let cachedTauriStore: Promise<Store> | null = null;
+let cachedTauriStore: { file: string; promise: Promise<Store> } | null = null;
+
+/**
+ * Return `true` when running in Vite local development (`npm run dev` / `npm run tauri dev`),
+ * and `false` in production builds and automated Vitest runs.
+ */
+export function isDevWorkspaceMode(
+  env: { DEV?: boolean; MODE?: string } = import.meta.env,
+): boolean {
+  return Boolean(env.DEV) && env.MODE !== "test";
+}
+
+/**
+ * Resolve the active Tauri store filename and browser localStorage key.
+ * Dev mode uses isolated `workspace.dev.json` so local testing never mutates
+ * the installed production app's `workspace.json`.
+ */
+export function getWorkspaceStorageConfig(devMode = isDevWorkspaceMode()): {
+  tauriStoreFile: string;
+  localStorageKey: string;
+} {
+  return devMode
+    ? {
+        tauriStoreFile: DEV_TAURI_STORE_FILE,
+        localStorageKey: DEV_LOCAL_STORAGE_KEY,
+      }
+    : {
+        tauriStoreFile: PROD_TAURI_STORE_FILE,
+        localStorageKey: PROD_LOCAL_STORAGE_KEY,
+      };
+}
 
 function sanitizeCustomIde(raw: unknown): CustomIdeDefinition | null {
   if (!raw || typeof raw !== "object") {
@@ -218,25 +250,32 @@ function sanitizeWorkspace(
   return { projects, defaultIde, customIdes, groups };
 }
 
-async function getTauriStore(): Promise<Store> {
-  if (!cachedTauriStore) {
-    cachedTauriStore = load(TAURI_STORE_FILE, {
-      autoSave: false,
-      defaults: {},
-    });
+async function getTauriStore(storeFile: string): Promise<Store> {
+  if (!cachedTauriStore || cachedTauriStore.file !== storeFile) {
+    cachedTauriStore = {
+      file: storeFile,
+      promise: load(storeFile, {
+        autoSave: false,
+        defaults: {},
+      }),
+    };
   }
-  return cachedTauriStore;
+  return cachedTauriStore.promise;
 }
 
 /**
- * Load persisted workspace data from Tauri's `plugin-store` (`workspace.json`)
- * when running in the desktop app, or from `localStorage` in browser preview.
+ * Load persisted workspace data from Tauri's `plugin-store` (`workspace.json` in
+ * production, `workspace.dev.json` in dev mode) or from `localStorage` in browser preview.
  * Returns `null` when no workspace has been saved yet.
  */
-export async function loadWorkspace(): Promise<PersistedWorkspace | null> {
+export async function loadWorkspace(
+  devMode = isDevWorkspaceMode(),
+): Promise<PersistedWorkspace | null> {
+  const { tauriStoreFile, localStorageKey } = getWorkspaceStorageConfig(devMode);
+
   if (isTauri()) {
     try {
-      const store = await getTauriStore();
+      const store = await getTauriStore(tauriStoreFile);
       const rawProjects = await store.get<unknown>("projects");
       const rawDefaultIde = await store.get<unknown>("defaultIde");
       const rawCustomIdes = await store.get<unknown>("customIdes");
@@ -257,7 +296,7 @@ export async function loadWorkspace(): Promise<PersistedWorkspace | null> {
   }
 
   try {
-    const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+    const raw = window.localStorage.getItem(localStorageKey);
     if (!raw) {
       return null;
     }
@@ -279,15 +318,19 @@ export async function loadWorkspace(): Promise<PersistedWorkspace | null> {
 }
 
 /**
- * Persist workspace projects, global Default IDE, and custom IDEs to Tauri's
- * `plugin-store` (`workspace.json`) or `localStorage` in browser preview.
+ * Persist workspace projects, global Default IDE, custom IDEs, and groups to
+ * Tauri's `plugin-store` (`workspace.json` in prod, `workspace.dev.json` in dev)
+ * or `localStorage` in browser preview.
  */
 export async function saveWorkspace(
   workspace: PersistedWorkspace,
+  devMode = isDevWorkspaceMode(),
 ): Promise<void> {
+  const { tauriStoreFile, localStorageKey } = getWorkspaceStorageConfig(devMode);
+
   if (isTauri()) {
     try {
-      const store = await getTauriStore();
+      const store = await getTauriStore(tauriStoreFile);
       await store.set("projects", workspace.projects);
       await store.set("defaultIde", workspace.defaultIde);
       await store.set("customIdes", workspace.customIdes);
@@ -304,7 +347,7 @@ export async function saveWorkspace(
   }
 
   try {
-    window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(workspace));
+    window.localStorage.setItem(localStorageKey, JSON.stringify(workspace));
   } catch {
     // Ignore storage quota or privacy-mode errors.
   }
