@@ -622,13 +622,25 @@ export function ProjectSidebar() {
         </div>
         <div className="flex items-center gap-1.5">
           {devWorkspaceMode && (
-            <Badge
-              variant="outline"
-              title="Dev mode uses isolated workspace.dev.json"
-              className="font-mono text-[10px]"
-            >
-              DEV
-            </Badge>
+            <>
+              <Badge
+                variant="outline"
+                title="Dev mode uses isolated workspace.dev.json"
+                className="font-mono text-[10px]"
+              >
+                DEV
+              </Badge>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Reset dev demo workspace"
+                title="Reset dev demo workspace (workspace.dev.json)"
+                onClick={resetToDevDemoWorkspace}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <RotateCcwIcon />
+              </Button>
+            </>
           )}
           <Badge variant="secondary">{projects.length}</Badge>
         </div>
@@ -798,18 +810,6 @@ export function ProjectSidebar() {
           >
             <PlugIcon />
           </Button>
-          {devWorkspaceMode && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Reset dev demo workspace"
-              title="Reset dev demo workspace (workspace.dev.json)"
-              onClick={resetToDevDemoWorkspace}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              <RotateCcwIcon />
-            </Button>
-          )}
         </div>
         <DefaultIdeSelector />
       </footer>
