@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-20
+
 ### Added
 - **Isolated Dev Workspace Storage & Generic Demo Seed (#62):**
   - Isolated local development (`npm run dev` and `npm run tauri dev`) to use `workspace.dev.json` (`openin-workspace-dev` in browser preview) so local testing and screenshots never touch or expose the installed app's production `workspace.json`.
@@ -96,7 +98,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Native Light, Dark, and System theming.
 - Automated GitHub Actions CI and cross-platform release builds for Windows, macOS (Apple Silicon & Intel), and Linux.
 
-[Unreleased]: https://github.com/AnmolVerma404/OpenIn/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/AnmolVerma404/OpenIn/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/AnmolVerma404/OpenIn/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/AnmolVerma404/OpenIn/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/AnmolVerma404/OpenIn/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/AnmolVerma404/OpenIn/compare/v0.3.0...v0.4.0
