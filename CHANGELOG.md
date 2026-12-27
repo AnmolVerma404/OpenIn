@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Remember Last Active Selection (#66):**
+  - Persisted the last selected project folder or Workspace Group (`lastSelection`) in `workspace.json` (`workspace.dev.json` in dev mode) so reopening OpenIn restores your exact active view instead of resetting to the first folder.
+  - Added graceful fallback to the first available project if the previously selected item was removed.
+
 ## [0.7.0] - 2026-12-20
 
 ### Added
