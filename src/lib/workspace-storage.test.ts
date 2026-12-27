@@ -164,4 +164,50 @@ describe("workspace-storage", () => {
     ]);
     expect(devLoaded?.groups?.[0].name).toBe("Test Group 1");
   });
+
+  it("persists and sanitizes lastSelection for projects and groups, dropping stale IDs", async () => {
+    await saveWorkspace({
+      defaultIde: "vscode",
+      customIdes: [],
+      projects: [
+        { id: "p1", name: "Folder 1", path: "/Users/dev/folder-1" },
+        { id: "p2", name: "Folder 2", path: "/Users/dev/folder-2" },
+      ],
+      groups: [{ id: "g1", name: "Group 1", projectIds: ["p1"] }],
+      lastSelection: { kind: "project", id: "p2" },
+    });
+
+    expect((await loadWorkspace())?.lastSelection).toEqual({
+      kind: "project",
+      id: "p2",
+    });
+
+    await saveWorkspace({
+      defaultIde: "vscode",
+      customIdes: [],
+      projects: [{ id: "p1", name: "Folder 1", path: "/Users/dev/folder-1" }],
+      groups: [{ id: "g1", name: "Group 1", projectIds: ["p1"] }],
+      lastSelection: { kind: "group", id: "g1" },
+    });
+
+    expect((await loadWorkspace())?.lastSelection).toEqual({
+      kind: "group",
+      id: "g1",
+    });
+
+    // Dangling selection pointing to a removed project is stripped on load
+    window.localStorage.setItem(
+      "openin-workspace",
+      JSON.stringify({
+        defaultIde: "vscode",
+        customIdes: [],
+        projects: [{ id: "p1", name: "Folder 1", path: "/Users/dev/folder-1" }],
+        groups: [],
+        lastSelection: { kind: "project", id: "deleted-id" },
+      }),
+    );
+
+    const loaded = await loadWorkspace();
+    expect(loaded?.lastSelection).toBeUndefined();
+  });
 });
