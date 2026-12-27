@@ -1,9 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import * as fileManager from "@/lib/file-manager";
 import * as folderPicker from "@/lib/folder-picker";
+import * as gitRemotes from "@/lib/git-remotes";
+import * as ideDiscovery from "@/lib/ide-discovery";
 import { MOCK_PROJECTS } from "@/test/fixtures/mock-projects";
 import { useProjectStore } from "@/store/use-project-store";
 import { ProjectDetails } from "./project-details";
@@ -184,5 +186,90 @@ describe("ProjectDetails", () => {
     );
 
     openFmSpy.mockRestore();
+  });
+
+  it("renders no Git button when none detected, a single button for 1 remote, and a dropdown for multiple remotes", async () => {
+    const user = userEvent.setup();
+    const openUrlSpy = vi
+      .spyOn(ideDiscovery, "openExternalUrl")
+      .mockResolvedValue(undefined);
+    const detectSpy = vi
+      .spyOn(gitRemotes, "detectGitRemotes")
+      .mockResolvedValue([
+        {
+          id: "git-origin",
+          label: "GitHub",
+          url: "https://github.com/example/core",
+          kind: "git",
+          provider: "github",
+          remoteName: "origin",
+        },
+      ]);
+
+    renderDetails();
+
+    // 0 remotes -> zero Git repository button clutter
+    expect(
+      screen.queryByRole("button", { name: /repository/i }),
+    ).not.toBeInTheDocument();
+
+    // Scan on demand via the details overflow menu
+    const first = MOCK_PROJECTS[0];
+    await user.click(
+      screen.getByRole("button", { name: `More actions for ${first.name}` }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: /detect git repository/i }),
+    );
+
+    expect(detectSpy).toHaveBeenCalledWith(first.path);
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Detected GitHub repository.",
+    );
+
+    // 1 remote -> single quick-open button with provider label
+    const singleRepoBtn = screen.getByRole("button", {
+      name: /open github repository/i,
+    });
+    await user.click(singleRepoBtn);
+    expect(openUrlSpy).toHaveBeenCalledWith("https://github.com/example/core");
+
+    // 2+ remotes -> dropdown menu with both remotes
+    act(() => {
+      useProjectStore.getState().updateProject(first.id, {
+        links: [
+          {
+            id: "git-origin",
+            label: "GitHub",
+            url: "https://github.com/example/core",
+            kind: "git",
+            provider: "github",
+            remoteName: "origin",
+          },
+          {
+            id: "git-upstream",
+            label: "GitLab",
+            url: "https://gitlab.com/example/upstream",
+            kind: "git",
+            provider: "gitlab",
+            remoteName: "upstream",
+          },
+        ],
+      });
+    });
+
+    const multiBtn = screen.getByRole("button", {
+      name: /open git repository \(2 remotes\)/i,
+    });
+    await user.click(multiBtn);
+    await user.click(
+      await screen.findByRole("menuitem", { name: /gitlab \(upstream\)/i }),
+    );
+    expect(openUrlSpy).toHaveBeenCalledWith(
+      "https://gitlab.com/example/upstream",
+    );
+
+    openUrlSpy.mockRestore();
+    detectSpy.mockRestore();
   });
 });
