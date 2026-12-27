@@ -408,4 +408,42 @@ describe("useProjectStore", () => {
     expect(state.selectedProjectId).toBe("demo-folder-1");
     expect(state.selectedGroupId).toBeNull();
   });
+
+  it("remembers and restores the last selected project or workspace group across hydration", async () => {
+    useProjectStore.getState().setProjects([...MOCK_PROJECTS]);
+    const secondProject = MOCK_PROJECTS[1];
+    const thirdProject = MOCK_PROJECTS[2];
+
+    // Select a non-first project and simulate app restart
+    useProjectStore.getState().selectProject(secondProject.id);
+    useProjectStore.getState().reset();
+    await useProjectStore.getState().hydrate();
+
+    expect(useProjectStore.getState().selectedProjectId).toBe(secondProject.id);
+    expect(useProjectStore.getState().selectedGroupId).toBeNull();
+
+    // Create and select a group, then simulate app restart
+    const group = useProjectStore.getState().addGroup({
+      name: "Core Stack",
+      projectIds: [secondProject.id, thirdProject.id],
+    });
+    useProjectStore.getState().selectProject(thirdProject.id);
+    useProjectStore.getState().selectGroup(group.id);
+
+    useProjectStore.getState().reset();
+    await useProjectStore.getState().hydrate();
+
+    expect(useProjectStore.getState().selectedGroupId).toBe(group.id);
+    expect(useProjectStore.getState().selectedProjectId).toBeNull();
+
+    // Deleting the active group falls back cleanly and persists across restart
+    useProjectStore.getState().removeGroup(group.id);
+    useProjectStore.getState().reset();
+    await useProjectStore.getState().hydrate();
+
+    expect(useProjectStore.getState().selectedGroupId).toBeNull();
+    expect(useProjectStore.getState().selectedProjectId).toBe(
+      MOCK_PROJECTS[0].id,
+    );
+  });
 });

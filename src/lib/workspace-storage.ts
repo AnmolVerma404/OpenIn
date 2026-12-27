@@ -14,11 +14,16 @@ import type {
   ProjectGroup,
 } from "@/types/project";
 
+export type PersistedSelection =
+  | { kind: "project"; id: string }
+  | { kind: "group"; id: string };
+
 export interface PersistedWorkspace {
   projects: Project[];
   defaultIde: IdeId;
   customIdes: CustomIdeDefinition[];
   groups?: ProjectGroup[];
+  lastSelection?: PersistedSelection | null;
 }
 
 const PROD_TAURI_STORE_FILE = "workspace.json";
@@ -219,11 +224,40 @@ function sanitizeGroups(
   return result;
 }
 
+function sanitizeLastSelection(
+  raw: unknown,
+  validProjectIds: ReadonlySet<string>,
+  validGroupIds: ReadonlySet<string>,
+): PersistedSelection | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return undefined;
+  }
+
+  const candidate = raw as Record<string, unknown>;
+  if (typeof candidate.id !== "string") {
+    return undefined;
+  }
+  const id = candidate.id.trim();
+  if (!id) {
+    return undefined;
+  }
+
+  if (candidate.kind === "project" && validProjectIds.has(id)) {
+    return { kind: "project", id };
+  }
+  if (candidate.kind === "group" && validGroupIds.has(id)) {
+    return { kind: "group", id };
+  }
+
+  return undefined;
+}
+
 function sanitizeWorkspace(
   rawProjects: unknown,
   rawDefaultIde: unknown,
   rawCustomIdes: unknown,
   rawGroups: unknown,
+  rawLastSelection?: unknown,
 ): PersistedWorkspace | null {
   if (!Array.isArray(rawProjects)) {
     return null;
@@ -241,13 +275,26 @@ function sanitizeWorkspace(
 
   const validProjectIds = new Set<string>(projects.map((p) => p.id));
   const groups = sanitizeGroups(rawGroups, validProjectIds, validIdeIds);
+  const validGroupIds = new Set<string>(groups.map((g) => g.id));
 
   const defaultIde =
     typeof rawDefaultIde === "string" && validIdeIds.has(rawDefaultIde)
       ? rawDefaultIde
       : DEFAULT_GLOBAL_IDE;
 
-  return { projects, defaultIde, customIdes, groups };
+  const lastSelection = sanitizeLastSelection(
+    rawLastSelection,
+    validProjectIds,
+    validGroupIds,
+  );
+
+  return {
+    projects,
+    defaultIde,
+    customIdes,
+    groups,
+    ...(lastSelection ? { lastSelection } : {}),
+  };
 }
 
 async function getTauriStore(storeFile: string): Promise<Store> {
@@ -280,11 +327,13 @@ export async function loadWorkspace(
       const rawDefaultIde = await store.get<unknown>("defaultIde");
       const rawCustomIdes = await store.get<unknown>("customIdes");
       const rawGroups = await store.get<unknown>("groups");
+      const rawLastSelection = await store.get<unknown>("lastSelection");
       return sanitizeWorkspace(
         rawProjects,
         rawDefaultIde,
         rawCustomIdes,
         rawGroups,
+        rawLastSelection,
       );
     } catch {
       return null;
@@ -305,12 +354,14 @@ export async function loadWorkspace(
       defaultIde?: unknown;
       customIdes?: unknown;
       groups?: unknown;
+      lastSelection?: unknown;
     };
     return sanitizeWorkspace(
       parsed.projects,
       parsed.defaultIde,
       parsed.customIdes,
       parsed.groups,
+      parsed.lastSelection,
     );
   } catch {
     return null;
@@ -318,8 +369,8 @@ export async function loadWorkspace(
 }
 
 /**
- * Persist workspace projects, global Default IDE, custom IDEs, and groups to
- * Tauri's `plugin-store` (`workspace.json` in prod, `workspace.dev.json` in dev)
+ * Persist workspace projects, global Default IDE, custom IDEs, groups, and last active
+ * selection to Tauri's `plugin-store` (`workspace.json` in prod, `workspace.dev.json` in dev)
  * or `localStorage` in browser preview.
  */
 export async function saveWorkspace(
@@ -335,6 +386,11 @@ export async function saveWorkspace(
       await store.set("defaultIde", workspace.defaultIde);
       await store.set("customIdes", workspace.customIdes);
       await store.set("groups", workspace.groups ?? []);
+      if (workspace.lastSelection) {
+        await store.set("lastSelection", workspace.lastSelection);
+      } else {
+        await store.delete("lastSelection");
+      }
       await store.save();
     } catch {
       // Ignore transient filesystem errors so UI state remains responsive.
@@ -347,7 +403,16 @@ export async function saveWorkspace(
   }
 
   try {
-    window.localStorage.setItem(localStorageKey, JSON.stringify(workspace));
+    const payload: PersistedWorkspace = {
+      projects: workspace.projects,
+      defaultIde: workspace.defaultIde,
+      customIdes: workspace.customIdes,
+      groups: workspace.groups ?? [],
+      ...(workspace.lastSelection
+        ? { lastSelection: workspace.lastSelection }
+        : {}),
+    };
+    window.localStorage.setItem(localStorageKey, JSON.stringify(payload));
   } catch {
     // Ignore storage quota or privacy-mode errors.
   }
