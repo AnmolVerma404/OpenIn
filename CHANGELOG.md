@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-27
+
 ### Added
 - **Custom Project Web Links (#68):**
   - Added a **Manage Links** dialog (`ManageProjectLinksDialog`) accessible via `...` → **Add Link... / Manage Links...** in `ProjectDetails` so users can add, edit, open, and remove multiple validated `http://` / `https://` links (Docs, Staging, Production, Jira, Figma, etc.) per project folder.
@@ -110,7 +112,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Native Light, Dark, and System theming.
 - Automated GitHub Actions CI and cross-platform release builds for Windows, macOS (Apple Silicon & Intel), and Linux.
 
-[Unreleased]: https://github.com/AnmolVerma404/OpenIn/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/AnmolVerma404/OpenIn/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/AnmolVerma404/OpenIn/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/AnmolVerma404/OpenIn/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/AnmolVerma404/OpenIn/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/AnmolVerma404/OpenIn/compare/v0.4.0...v0.5.0
