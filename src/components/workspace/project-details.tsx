@@ -9,8 +9,10 @@ import {
   FolderInputIcon,
   FolderOpenIcon,
   FolderPlusIcon,
+  GlobeIcon,
   Loader2Icon,
   PinIcon,
+  PlusIcon,
   SlidersHorizontalIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -19,7 +21,7 @@ import {
   openFolderInFileManager,
 } from "@/lib/file-manager";
 import { pickProjectFolders } from "@/lib/folder-picker";
-import { getGitLinks } from "@/lib/git-remotes";
+import { getCustomLinks, getGitLinks } from "@/lib/git-remotes";
 import { openExternalUrl } from "@/lib/ide-discovery";
 import { openProjectInIde } from "@/lib/tauri-launcher";
 import { Badge } from "@/components/ui/badge";
@@ -39,6 +41,7 @@ import { ManageCustomIdesDialog } from "@/components/ide/manage-custom-ides-dial
 import { AddByPathDialog } from "@/components/workspace/add-by-path-dialog";
 import { ConfirmDeleteDialog } from "@/components/workspace/confirm-delete-dialog";
 import { GitRemoteButton } from "@/components/workspace/git-remote-button";
+import { ManageProjectLinksDialog } from "@/components/workspace/manage-project-links-dialog";
 import { ProjectActionsMenu } from "@/components/workspace/project-actions-menu";
 import { ProjectNameEditor } from "@/components/workspace/project-name-editor";
 import {
@@ -73,6 +76,7 @@ export function ProjectDetails() {
   );
 
   const [manageIdesOpen, setManageIdesOpen] = useState(false);
+  const [manageLinksOpen, setManageLinksOpen] = useState(false);
   const [addByPathOpen, setAddByPathOpen] = useState(false);
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
   const [renameTrigger, setRenameTrigger] = useState(0);
@@ -227,6 +231,7 @@ export function ProjectDetails() {
     selectedProject.defaultIde !== undefined &&
     effectiveIdeId === selectedProject.defaultIde;
   const gitLinks = getGitLinks(selectedProject);
+  const customLinks = getCustomLinks(selectedProject);
 
   const handleOpenProject = async () => {
     setIsLaunching(true);
@@ -302,6 +307,7 @@ export function ProjectDetails() {
                     project={selectedProject}
                     triggerSize="icon-sm"
                     hasGitLinks={gitLinks.length > 0}
+                    hasCustomLinks={customLinks.length > 0}
                     onOpenInFileManager={() =>
                       void handleOpenInFileManager(selectedProject.path)
                     }
@@ -311,6 +317,7 @@ export function ProjectDetails() {
                     onDetectGitRepo={() =>
                       void handleDetectGitRepo(selectedProject.id)
                     }
+                    onManageLinks={() => setManageLinksOpen(true)}
                     onRemove={() => setConfirmRemoveOpen(true)}
                   />
                 </div>
@@ -366,6 +373,48 @@ export function ProjectDetails() {
               />
             </div>
           </div>
+
+          {customLinks.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground">
+                Links
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {customLinks.map((link) => (
+                  <Button
+                    key={link.id}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    title={link.url}
+                    onClick={() => void handleOpenGitLink(link)}
+                    className="h-8 max-w-full gap-1.5 rounded-lg px-2.5 text-xs font-normal"
+                  >
+                    <GlobeIcon
+                      className="size-3.5 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{link.label}</span>
+                    <ExternalLinkIcon
+                      className="size-3 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                  </Button>
+                ))}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Manage project links"
+                  title="Add or manage links"
+                  onClick={() => setManageLinksOpen(true)}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  <PlusIcon />
+                </Button>
+              </div>
+            </div>
+          )}
 
           <Separator />
 
@@ -514,6 +563,11 @@ export function ProjectDetails() {
       <ManageCustomIdesDialog
         open={manageIdesOpen}
         onOpenChange={setManageIdesOpen}
+      />
+      <ManageProjectLinksDialog
+        project={selectedProject}
+        open={manageLinksOpen}
+        onOpenChange={setManageLinksOpen}
       />
       <ConfirmDeleteDialog
         open={confirmRemoveOpen}

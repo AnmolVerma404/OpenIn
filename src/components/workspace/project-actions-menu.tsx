@@ -3,6 +3,7 @@ import {
   CopyIcon,
   FolderOpenIcon,
   GitBranchIcon,
+  Link2Icon,
   MoreHorizontalIcon,
   PencilIcon,
   PinIcon,
@@ -32,6 +33,9 @@ export interface ProjectActionsMenuProps {
   /** Optional handler to scan/refresh Git remotes (provided in ProjectDetails only). */
   onDetectGitRepo?: () => void;
   hasGitLinks?: boolean;
+  /** Optional handler to open the custom project links dialog (provided in ProjectDetails only). */
+  onManageLinks?: () => void;
+  hasCustomLinks?: boolean;
   triggerSize?: "icon-xs" | "icon-sm";
   triggerClassName?: string;
   align?: "start" | "end";
@@ -51,6 +55,8 @@ export function ProjectActionsMenu({
   onRemove,
   onDetectGitRepo,
   hasGitLinks = false,
+  onManageLinks,
+  hasCustomLinks = false,
   triggerSize = "icon-xs",
   triggerClassName,
   align = "end",
@@ -110,6 +116,12 @@ export function ProjectActionsMenu({
               <span>
                 {hasGitLinks ? "Refresh Git Remotes" : "Detect Git Repository"}
               </span>
+            </DropdownMenuItem>
+          )}
+          {onManageLinks && (
+            <DropdownMenuItem onClick={onManageLinks}>
+              <Link2Icon aria-hidden="true" />
+              <span>{hasCustomLinks ? "Manage Links..." : "Add Link..."}</span>
             </DropdownMenuItem>
           )}
         </DropdownMenuGroup>
