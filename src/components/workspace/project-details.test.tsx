@@ -300,4 +300,38 @@ describe("ProjectDetails", () => {
     openUrlSpy.mockRestore();
     detectSpy.mockRestore();
   });
+
+  it("hides custom Links section when empty and renders clickable pills after adding via overflow menu", async () => {
+    const user = userEvent.setup();
+    const openUrlSpy = vi
+      .spyOn(ideDiscovery, "openExternalUrl")
+      .mockResolvedValue(undefined);
+
+    renderDetails();
+
+    // 0 custom links -> zero extra Links UI clutter
+    expect(screen.queryByText(/^links$/i)).not.toBeInTheDocument();
+
+    const first = MOCK_PROJECTS[0];
+    await user.click(
+      screen.getByRole("button", { name: `More actions for ${first.name}` }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: /add link/i }),
+    );
+
+    await user.type(screen.getByLabelText(/^label$/i), "Staging");
+    await user.type(
+      screen.getByLabelText(/^url$/i),
+      "https://staging.example.com",
+    );
+    await user.click(screen.getByRole("button", { name: /add link/i }));
+    await user.click(screen.getByRole("button", { name: /^done$/i }));
+
+    expect(screen.getByText(/^links$/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /staging/i }));
+    expect(openUrlSpy).toHaveBeenCalledWith("https://staging.example.com");
+
+    openUrlSpy.mockRestore();
+  });
 });

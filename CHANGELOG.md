@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Custom Project Web Links (#68):**
+  - Added a **Manage Links** dialog (`ManageProjectLinksDialog`) accessible via `...` → **Add Link... / Manage Links...** in `ProjectDetails` so users can add, edit, open, and remove multiple validated `http://` / `https://` links (Docs, Staging, Production, Jira, Figma, etc.) per project folder.
+  - Renders a compact clickable **Links** pill row in `ProjectDetails` only when custom links exist (zero extra clutter when empty), while keeping auto-detected Git remotes separate and persisting everything in `workspace.json` and portable JSON backups.
 - **Git Repository Auto-Detection & Quick Open Button (#67):**
   - Added Rust `detect_git_remotes` command (`src-tauri/src/git.rs`) that reads only the target folder's direct `.git/config` (and `.git` worktree/submodule pointers) without traversing parent or nested directories, normalizing SSH and HTTPS remotes for GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg, and self-hosted Git servers.
   - Added extensible `links?: ProjectLink[]` persistence in `workspace.json` and portable JSON Backup & Restore, auto-detecting Git remotes when adding new folders and supporting on-demand scanning via **Detect Git Repository** in `ProjectDetails`'s `...` overflow menu.

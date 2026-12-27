@@ -3,7 +3,9 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
   detectGitRemotes,
   mapDetectedRemotesToLinks,
+  mergeCustomLinks,
   mergeDetectedGitLinks,
+  normalizeCustomLinkUrl,
   sanitizeProjectLinks,
   validateWebUrl,
 } from "./git-remotes";
@@ -168,5 +170,48 @@ describe("git-remotes", () => {
         kind: "custom",
       },
     ]);
+  });
+
+  it("normalizes custom link URLs and merges custom links without affecting Git links", () => {
+    expect(normalizeCustomLinkUrl("docs.example.com/guide")).toBe(
+      "https://docs.example.com/guide",
+    );
+    expect(normalizeCustomLinkUrl("http://localhost:3000")).toBe(
+      "http://localhost:3000",
+    );
+    expect(normalizeCustomLinkUrl("javascript:alert(1)")).toBeNull();
+    expect(normalizeCustomLinkUrl("not a url")).toBeNull();
+    expect(normalizeCustomLinkUrl("singleword")).toBeNull();
+
+    const merged = mergeCustomLinks(
+      [
+        {
+          id: "git-origin",
+          label: "GitHub",
+          url: "https://github.com/org/repo",
+          kind: "git",
+          provider: "github",
+          remoteName: "origin",
+        },
+      ],
+      [
+        {
+          id: "link-1",
+          label: "Staging",
+          url: "https://staging.example.com",
+          kind: "custom",
+        },
+        {
+          id: "link-dup-git",
+          label: "Dup",
+          url: "https://github.com/org/repo",
+          kind: "custom",
+        },
+      ],
+    );
+
+    expect(merged).toHaveLength(2);
+    expect(merged[0].kind).toBe("git");
+    expect(merged[1].label).toBe("Staging");
   });
 });
