@@ -1,4 +1,5 @@
 mod backup;
+pub mod git;
 pub mod launcher;
 pub mod mcp;
 pub mod workspace;
@@ -63,6 +64,12 @@ fn get_mcp_server_config() -> Result<mcp::McpServerConfig, String> {
     mcp::current_mcp_server_config()
 }
 
+/// Detects normalized Git remote repository URLs strictly for the given folder path.
+#[tauri::command]
+async fn detect_git_remotes(path: String) -> Result<Vec<git::DetectedGitRemote>, String> {
+    git::detect_git_remotes(&path)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -77,7 +84,8 @@ pub fn run() {
             open_in_file_manager,
             export_workspace_file,
             import_workspace_file,
-            get_mcp_server_config
+            get_mcp_server_config,
+            detect_git_remotes
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
