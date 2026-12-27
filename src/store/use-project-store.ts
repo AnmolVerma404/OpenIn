@@ -8,6 +8,11 @@ import {
 } from "@/constants/ides";
 import { createDevDemoWorkspace } from "@/lib/dev-demo-workspace";
 import {
+  detectGitRemotes,
+  mergeDetectedGitLinks,
+  sanitizeProjectLinks,
+} from "@/lib/git-remotes";
+import {
   applyWorkspaceBackup,
   type ImportMode,
   type WorkspaceBackupFile,
@@ -29,6 +34,7 @@ import type {
   Project,
   ProjectGroup,
   ProjectGroupUpdate,
+  ProjectLink,
   ProjectUpdate,
 } from "@/types/project";
 
@@ -56,6 +62,8 @@ export interface ProjectStoreState {
   removeProject: (id: string) => void;
   /** Update a project's metadata or per-folder IDE override. */
   updateProject: (id: string, updates: ProjectUpdate) => void;
+  /** Scan a project's folder for Git remotes and update its stored Git links. */
+  detectProjectGitLinks: (id: string) => Promise<ProjectLink[]>;
   /** Pin or unpin a project folder in the sidebar. */
   togglePinProject: (id: string) => void;
   /** Select a project by ID (or clear selection with `null`). */
@@ -277,11 +285,13 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
     }
 
     const trimmedName = input.name?.trim();
+    const initialLinks = sanitizeProjectLinks(input.links);
     const newProject: Project = {
       id: generateProjectId(),
       name: trimmedName || extractFolderName(normalizedPath),
       path: normalizedPath,
       ...(input.defaultIde !== undefined ? { defaultIde: input.defaultIde } : {}),
+      ...(initialLinks.length > 0 ? { links: initialLinks } : {}),
     };
 
     set((state) => {
@@ -301,7 +311,36 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       };
     });
 
+    if (initialLinks.length === 0) {
+      void get().detectProjectGitLinks(newProject.id);
+    }
+
     return newProject;
+  },
+
+  detectProjectGitLinks: async (id) => {
+    const target = get().projects.find((project) => project.id === id);
+    if (!target) {
+      return [];
+    }
+
+    const detected = await detectGitRemotes(target.path);
+    // Re-check that the project still exists and has the same path before updating.
+    const latest = get().projects.find((project) => project.id === id);
+    if (!latest || latest.path !== target.path) {
+      return detected;
+    }
+
+    const merged = mergeDetectedGitLinks(latest.links, detected);
+    const prevSerialized = JSON.stringify(latest.links ?? []);
+    const nextSerialized = JSON.stringify(merged);
+    if (prevSerialized !== nextSerialized) {
+      get().updateProject(id, {
+        links: merged.length > 0 ? merged : undefined,
+      });
+    }
+
+    return detected;
   },
 
   removeProject: (id) => {
@@ -383,6 +422,15 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
             updated.pinned = true;
           } else {
             delete updated.pinned;
+          }
+        }
+
+        if ("links" in updates) {
+          const sanitizedLinks = sanitizeProjectLinks(updates.links);
+          if (sanitizedLinks.length > 0) {
+            updated.links = sanitizedLinks;
+          } else {
+            delete updated.links;
           }
         }
 
