@@ -30,6 +30,12 @@ export function createDevDemoWorkspace(
             provider: "github",
             remoteName: "origin",
           },
+          {
+            id: "link-docs",
+            label: "Docs",
+            url: "https://docs.example.com/folder-1",
+            kind: "custom",
+          },
         ],
       },
       {
