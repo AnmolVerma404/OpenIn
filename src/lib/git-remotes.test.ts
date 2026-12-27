@@ -80,9 +80,12 @@ describe("git-remotes", () => {
     ]);
   });
 
-  it("invokes Rust detect_git_remotes inside Tauri and skips in browser preview", async () => {
+  it("invokes Rust detect_git_remotes inside Tauri, returns preview in browser, and surfaces errors", async () => {
     vi.mocked(isTauri).mockReturnValue(false);
-    expect(await detectGitRemotes("/Users/dev/app")).toEqual([]);
+    expect(await detectGitRemotes("/Users/dev/app")).toEqual({
+      mode: "preview",
+      links: [],
+    });
     expect(invoke).not.toHaveBeenCalled();
 
     vi.mocked(isTauri).mockReturnValue(true);
@@ -99,16 +102,26 @@ describe("git-remotes", () => {
     expect(invoke).toHaveBeenCalledWith("detect_git_remotes", {
       path: "/Users/dev/app",
     });
-    expect(detected).toEqual([
-      {
-        id: "git-origin",
-        label: "GitLab",
-        url: "https://gitlab.com/team/app",
-        kind: "git",
-        provider: "gitlab",
-        remoteName: "origin",
-      },
-    ]);
+    expect(detected).toEqual({
+      mode: "scanned",
+      links: [
+        {
+          id: "git-origin",
+          label: "GitLab",
+          url: "https://gitlab.com/team/app",
+          kind: "git",
+          provider: "gitlab",
+          remoteName: "origin",
+        },
+      ],
+    });
+
+    vi.mocked(invoke).mockRejectedValueOnce(
+      "Folder does not exist on disk: /Users/dev/missing",
+    );
+    await expect(detectGitRemotes("/Users/dev/missing")).rejects.toThrow(
+      "Folder does not exist on disk: /Users/dev/missing",
+    );
   });
 
   it("replaces stale git links while preserving existing custom links", () => {

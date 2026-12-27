@@ -195,16 +195,19 @@ describe("ProjectDetails", () => {
       .mockResolvedValue(undefined);
     const detectSpy = vi
       .spyOn(gitRemotes, "detectGitRemotes")
-      .mockResolvedValue([
-        {
-          id: "git-origin",
-          label: "GitHub",
-          url: "https://github.com/example/core",
-          kind: "git",
-          provider: "github",
-          remoteName: "origin",
-        },
-      ]);
+      .mockResolvedValue({
+        mode: "scanned",
+        links: [
+          {
+            id: "git-origin",
+            label: "GitHub",
+            url: "https://github.com/example/core",
+            kind: "git",
+            provider: "github",
+            remoteName: "origin",
+          },
+        ],
+      });
 
     renderDetails();
 
@@ -227,7 +230,32 @@ describe("ProjectDetails", () => {
       "Detected GitHub repository.",
     );
 
-    // 1 remote -> single quick-open button with provider label
+    // Refreshing again when the remote has not changed shows an up-to-date message
+    await user.click(
+      screen.getByRole("button", { name: `More actions for ${first.name}` }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: /refresh git remotes/i }),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Git repository is already up to date (GitHub repository).",
+    );
+
+    // Missing folder error surfaces an alert without clearing existing Git links
+    detectSpy.mockRejectedValueOnce(
+      new Error("Folder does not exist on disk: C:\\Projects\\Missing"),
+    );
+    await user.click(
+      screen.getByRole("button", { name: `More actions for ${first.name}` }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: /refresh git remotes/i }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Folder does not exist on disk",
+    );
+
+    // 1 remote -> single quick-open button with provider label still preserved
     const singleRepoBtn = screen.getByRole("button", {
       name: /open github repository/i,
     });

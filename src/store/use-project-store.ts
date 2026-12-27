@@ -9,6 +9,7 @@ import {
 import { createDevDemoWorkspace } from "@/lib/dev-demo-workspace";
 import {
   detectGitRemotes,
+  getGitLinks,
   mergeDetectedGitLinks,
   sanitizeProjectLinks,
 } from "@/lib/git-remotes";
@@ -38,6 +39,12 @@ import type {
   ProjectUpdate,
 } from "@/types/project";
 
+export interface GitRepoDetectionResult {
+  status: "preview" | "unchanged" | "updated" | "cleared" | "not-found";
+  links: ProjectLink[];
+  message: string;
+}
+
 export interface ProjectStoreState {
   /** Ordered list of tracked project folders. */
   projects: Project[];
@@ -63,7 +70,7 @@ export interface ProjectStoreState {
   /** Update a project's metadata or per-folder IDE override. */
   updateProject: (id: string, updates: ProjectUpdate) => void;
   /** Scan a project's folder for Git remotes and update its stored Git links. */
-  detectProjectGitLinks: (id: string) => Promise<ProjectLink[]>;
+  detectProjectGitLinks: (id: string) => Promise<GitRepoDetectionResult>;
   /** Pin or unpin a project folder in the sidebar. */
   togglePinProject: (id: string) => void;
   /** Select a project by ID (or clear selection with `null`). */
@@ -312,7 +319,11 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
     });
 
     if (initialLinks.length === 0) {
-      void get().detectProjectGitLinks(newProject.id);
+      void get()
+        .detectProjectGitLinks(newProject.id)
+        .catch(() => {
+          // Ignore background detection failures when adding non-repo or preview folders.
+        });
     }
 
     return newProject;
@@ -321,26 +332,82 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   detectProjectGitLinks: async (id) => {
     const target = get().projects.find((project) => project.id === id);
     if (!target) {
-      return [];
+      return {
+        status: "not-found",
+        links: [],
+        message: "Project not found.",
+      };
     }
 
-    const detected = await detectGitRemotes(target.path);
-    // Re-check that the project still exists and has the same path before updating.
+    const scan = await detectGitRemotes(target.path);
     const latest = get().projects.find((project) => project.id === id);
     if (!latest || latest.path !== target.path) {
-      return detected;
+      return {
+        status: "not-found",
+        links: [],
+        message: "Project is no longer available.",
+      };
+    }
+
+    const existingGitLinks = getGitLinks(latest);
+    if (scan.mode === "preview") {
+      return {
+        status: "preview",
+        links: existingGitLinks,
+        message:
+          "Preview mode: Git repository detection runs inside the Tauri desktop app.",
+      };
+    }
+
+    const detected = scan.links;
+    const prevGitSerialized = JSON.stringify(existingGitLinks);
+    const nextGitSerialized = JSON.stringify(detected);
+
+    if (detected.length === 0) {
+      if (existingGitLinks.length > 0) {
+        const merged = mergeDetectedGitLinks(latest.links, []);
+        get().updateProject(id, {
+          links: merged.length > 0 ? merged : undefined,
+        });
+        return {
+          status: "cleared",
+          links: [],
+          message:
+            "No Git repository found in this folder — cleared previously saved Git remotes.",
+        };
+      }
+      return {
+        status: "not-found",
+        links: [],
+        message: "No Git repository remotes found in this folder.",
+      };
+    }
+
+    if (prevGitSerialized === nextGitSerialized) {
+      const label =
+        detected.length === 1
+          ? `${detected[0].label} repository`
+          : `${detected.length} Git remotes`;
+      return {
+        status: "unchanged",
+        links: detected,
+        message: `Git repository is already up to date (${label}).`,
+      };
     }
 
     const merged = mergeDetectedGitLinks(latest.links, detected);
-    const prevSerialized = JSON.stringify(latest.links ?? []);
-    const nextSerialized = JSON.stringify(merged);
-    if (prevSerialized !== nextSerialized) {
-      get().updateProject(id, {
-        links: merged.length > 0 ? merged : undefined,
-      });
-    }
+    get().updateProject(id, {
+      links: merged.length > 0 ? merged : undefined,
+    });
 
-    return detected;
+    return {
+      status: "updated",
+      links: detected,
+      message:
+        detected.length === 1
+          ? `Detected ${detected[0].label} repository.`
+          : `Detected ${detected.length} Git repository remotes.`,
+    };
   },
 
   removeProject: (id) => {

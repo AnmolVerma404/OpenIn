@@ -23,12 +23,15 @@ pub struct DetectedGitRemote {
 pub fn detect_git_remotes(folder_path: &str) -> Result<Vec<DetectedGitRemote>, String> {
     let trimmed = folder_path.trim();
     if trimmed.is_empty() {
-        return Ok(Vec::new());
+        return Err("Folder path cannot be empty.".to_string());
     }
 
     let root = Path::new(trimmed);
+    if !root.exists() {
+        return Err(format!("Folder does not exist on disk: {trimmed}"));
+    }
     if !root.is_dir() {
-        return Ok(Vec::new());
+        return Err(format!("Path is not a directory: {trimmed}"));
     }
 
     let Some(config_path) = resolve_direct_git_config_path(root) else {
@@ -519,6 +522,10 @@ mod tests {
         let wt_remotes = detect_git_remotes(&worktree_dir.to_string_lossy()).unwrap();
         assert_eq!(wt_remotes.len(), 1);
         assert_eq!(wt_remotes[0].url, "https://github.com/org/main-app");
+
+        // Missing path returns an actionable error instead of silently returning empty
+        let missing = root.join("does_not_exist");
+        assert!(detect_git_remotes(&missing.to_string_lossy()).is_err());
 
         let _ = fs::remove_dir_all(&root);
     }

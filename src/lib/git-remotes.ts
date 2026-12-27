@@ -147,24 +147,40 @@ export function mapDetectedRemotesToLinks(
   return mapped;
 }
 
+export interface GitRemoteScanResult {
+  mode: "scanned" | "preview";
+  links: ProjectLink[];
+}
+
 /**
  * Detect Git remote repository URLs strictly for `folderPath` via Tauri's
- * `detect_git_remotes` Rust command. Returns `[]` cleanly in browser preview.
+ * `detect_git_remotes` Rust command. Returns `{ mode: "preview", links: [] }`
+ * when running outside the Tauri desktop runtime, and throws readable Errors
+ * when the folder does not exist on disk.
  */
 export async function detectGitRemotes(
   folderPath: string,
-): Promise<ProjectLink[]> {
+): Promise<GitRemoteScanResult> {
   if (!isTauri()) {
-    return [];
+    return { mode: "preview", links: [] };
   }
 
   try {
     const remotes = await invoke<DetectedGitRemote[]>("detect_git_remotes", {
       path: folderPath,
     });
-    return mapDetectedRemotesToLinks(remotes);
-  } catch {
-    return [];
+    return {
+      mode: "scanned",
+      links: mapDetectedRemotesToLinks(remotes),
+    };
+  } catch (error) {
+    const detail =
+      typeof error === "string"
+        ? error
+        : error instanceof Error
+          ? error.message
+          : "Could not scan folder for Git remotes.";
+    throw new Error(detail);
   }
 }
 

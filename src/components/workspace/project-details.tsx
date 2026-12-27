@@ -147,23 +147,11 @@ export function ProjectDetails() {
   const handleDetectGitRepo = async (projectId: string) => {
     setLaunchFeedback(null);
     try {
-      const detected = await detectProjectGitLinks(projectId);
-      if (detected.length === 0) {
-        setLaunchFeedback({
-          kind: "success",
-          message: "No Git repository remotes found in this folder.",
-        });
-      } else if (detected.length === 1) {
-        setLaunchFeedback({
-          kind: "success",
-          message: `Detected ${detected[0].label} repository.`,
-        });
-      } else {
-        setLaunchFeedback({
-          kind: "success",
-          message: `Detected ${detected.length} Git repository remotes.`,
-        });
-      }
+      const result = await detectProjectGitLinks(projectId);
+      setLaunchFeedback({
+        kind: "success",
+        message: result.message,
+      });
     } catch (error) {
       setLaunchFeedback({
         kind: "error",
