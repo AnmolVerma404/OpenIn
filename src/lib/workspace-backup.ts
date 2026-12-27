@@ -5,6 +5,7 @@ import {
   normalizeProjectPath,
   validateIdeCommandInput,
 } from "@/constants/ides";
+import { sanitizeProjectLinks } from "@/lib/git-remotes";
 import type {
   CustomIdeDefinition,
   IdeId,
@@ -144,6 +145,10 @@ function sanitizeProject(
   if (candidate.pinned === true) {
     project.pinned = true;
   }
+  const links = sanitizeProjectLinks(candidate.links);
+  if (links.length > 0) {
+    project.links = links;
+  }
 
   return project;
 }
@@ -223,15 +228,19 @@ export function serializeWorkspaceBackup(
       command: ide.command,
       ...(ide.macosAppName ? { macosAppName: ide.macosAppName } : {}),
     })),
-    projects: state.projects.map((project) => ({
-      id: project.id,
-      name: project.name,
-      path: normalizeProjectPath(project.path),
-      ...(project.defaultIde !== undefined
-        ? { defaultIde: project.defaultIde }
-        : {}),
-      ...(project.pinned ? { pinned: true } : {}),
-    })),
+    projects: state.projects.map((project) => {
+      const links = sanitizeProjectLinks(project.links);
+      return {
+        id: project.id,
+        name: project.name,
+        path: normalizeProjectPath(project.path),
+        ...(project.defaultIde !== undefined
+          ? { defaultIde: project.defaultIde }
+          : {}),
+        ...(project.pinned ? { pinned: true } : {}),
+        ...(links.length > 0 ? { links } : {}),
+      };
+    }),
     groups: (state.groups ?? []).map((group) => ({
       id: group.id,
       name: group.name,

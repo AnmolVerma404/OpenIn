@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import {
   CopyIcon,
   FolderOpenIcon,
+  GitBranchIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PinIcon,
@@ -28,6 +29,9 @@ export interface ProjectActionsMenuProps {
   onTogglePin: () => void;
   onRename: () => void;
   onRemove: () => void;
+  /** Optional handler to scan/refresh Git remotes (provided in ProjectDetails only). */
+  onDetectGitRepo?: () => void;
+  hasGitLinks?: boolean;
   triggerSize?: "icon-xs" | "icon-sm";
   triggerClassName?: string;
   align?: "start" | "end";
@@ -35,7 +39,8 @@ export interface ProjectActionsMenuProps {
 
 /**
  * Consolidated three-dot (`...`) overflow menu for secondary project actions:
- * Open in File Explorer / Reveal in Finder, Copy Path, Pin/Unpin, Rename, and Remove.
+ * Open in File Explorer / Reveal in Finder, Copy Path, Pin/Unpin, Rename,
+ * optional Detect Git Repository, and Remove.
  */
 export function ProjectActionsMenu({
   project,
@@ -44,6 +49,8 @@ export function ProjectActionsMenu({
   onTogglePin,
   onRename,
   onRemove,
+  onDetectGitRepo,
+  hasGitLinks = false,
   triggerSize = "icon-xs",
   triggerClassName,
   align = "end",
@@ -97,6 +104,14 @@ export function ProjectActionsMenu({
             <PencilIcon aria-hidden="true" />
             <span>Rename</span>
           </DropdownMenuItem>
+          {onDetectGitRepo && (
+            <DropdownMenuItem onClick={onDetectGitRepo}>
+              <GitBranchIcon aria-hidden="true" />
+              <span>
+                {hasGitLinks ? "Refresh Git Remotes" : "Detect Git Repository"}
+              </span>
+            </DropdownMenuItem>
+          )}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>

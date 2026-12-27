@@ -21,11 +21,39 @@ export function createDevDemoWorkspace(
         name: "Folder 1",
         path: `${basePath}${sep}Folder 1`,
         pinned: true,
+        links: [
+          {
+            id: "git-origin",
+            label: "GitHub",
+            url: "https://github.com/example/folder-1",
+            kind: "git",
+            provider: "github",
+            remoteName: "origin",
+          },
+        ],
       },
       {
         id: "demo-folder-2",
         name: "Folder 2",
         path: `${basePath}${sep}Folder 2`,
+        links: [
+          {
+            id: "git-origin",
+            label: "GitHub",
+            url: "https://github.com/example/folder-2",
+            kind: "git",
+            provider: "github",
+            remoteName: "origin",
+          },
+          {
+            id: "git-upstream",
+            label: "GitLab",
+            url: "https://gitlab.com/example/folder-2",
+            kind: "git",
+            provider: "gitlab",
+            remoteName: "upstream",
+          },
+        ],
       },
       {
         id: "demo-folder-3",

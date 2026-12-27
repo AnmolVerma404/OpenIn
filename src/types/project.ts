@@ -61,6 +61,41 @@ export interface IdeDefinition {
 }
 
 /**
+ * Recognized Git hosting providers for repository quick links and brand icons.
+ */
+export type GitProvider =
+  | "github"
+  | "gitlab"
+  | "bitbucket"
+  | "azure"
+  | "codeberg"
+  | "git";
+
+/**
+ * Category of a web link attached to a project folder.
+ */
+export type ProjectLinkKind = "git" | "custom";
+
+/**
+ * A validated external web link associated with a project folder
+ * (auto-detected Git repository remotes or user-added custom links).
+ */
+export interface ProjectLink {
+  /** Stable identifier for the link entry. */
+  id: string;
+  /** Human-readable display label (e.g., "GitHub", "GitLab", "Docs"). */
+  label: string;
+  /** Validated `http://` or `https://` URL. */
+  url: string;
+  /** Distinguishes auto-detected Git remotes from manual custom links. */
+  kind: ProjectLinkKind;
+  /** Optional Git host provider identifier used for rendering brand icons. */
+  provider?: GitProvider;
+  /** Optional Git remote name (e.g., "origin", "upstream"). */
+  remoteName?: string;
+}
+
+/**
  * Represents a developer project folder tracked by OpenIn.
  */
 export interface Project {
@@ -77,6 +112,8 @@ export interface Project {
   defaultIde?: IdeId;
   /** Whether the project is pinned to the top of the sidebar. */
   pinned?: boolean;
+  /** Optional validated web links associated with this folder (e.g., detected Git remotes). */
+  links?: ProjectLink[];
 }
 
 /**
@@ -89,6 +126,8 @@ export interface NewProjectInput {
   path: string;
   /** Optional per-folder IDE override. */
   defaultIde?: IdeId;
+  /** Optional pre-populated project links. */
+  links?: ProjectLink[];
 }
 
 /**
@@ -97,7 +136,7 @@ export interface NewProjectInput {
  * so the project falls back to the global default IDE.
  */
 export type ProjectUpdate = Partial<
-  Pick<Project, "name" | "path" | "defaultIde" | "pinned">
+  Pick<Project, "name" | "path" | "defaultIde" | "pinned" | "links">
 >;
 
 /**

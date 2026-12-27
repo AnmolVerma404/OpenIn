@@ -7,6 +7,7 @@ import {
   normalizeProjectPath,
   validateIdeCommandInput,
 } from "@/constants/ides";
+import { sanitizeProjectLinks } from "@/lib/git-remotes";
 import type {
   CustomIdeDefinition,
   IdeId,
@@ -149,6 +150,10 @@ function sanitizeProject(
   }
   if (candidate.pinned === true) {
     project.pinned = true;
+  }
+  const links = sanitizeProjectLinks(candidate.links);
+  if (links.length > 0) {
+    project.links = links;
   }
 
   return project;

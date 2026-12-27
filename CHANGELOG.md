@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Git Repository Auto-Detection & Quick Open Button (#67):**
+  - Added Rust `detect_git_remotes` command (`src-tauri/src/git.rs`) that reads only the target folder's direct `.git/config` (and `.git` worktree/submodule pointers) without traversing parent or nested directories, normalizing SSH and HTTPS remotes for GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg, and self-hosted Git servers.
+  - Added extensible `links?: ProjectLink[]` persistence in `workspace.json` and portable JSON Backup & Restore, auto-detecting Git remotes when adding new folders and supporting on-demand scanning via **Detect Git Repository** in `ProjectDetails`'s `...` overflow menu.
+  - Added provider-branded SVG icons (`GitProviderIcon`) and an adaptive `GitRemoteButton` beside the **Folder Path** in `ProjectDetails` only (hidden when 0 remotes, single button for 1 remote, dropdown for multiple remotes).
 - **Remember Last Active Selection (#66):**
   - Persisted the last selected project folder or Workspace Group (`lastSelection`) in `workspace.json` (`workspace.dev.json` in dev mode) so reopening OpenIn restores your exact active view instead of resetting to the first folder.
   - Added graceful fallback to the first available project if the previously selected item was removed.

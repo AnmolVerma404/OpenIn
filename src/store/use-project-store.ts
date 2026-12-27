@@ -8,6 +8,12 @@ import {
 } from "@/constants/ides";
 import { createDevDemoWorkspace } from "@/lib/dev-demo-workspace";
 import {
+  detectGitRemotes,
+  getGitLinks,
+  mergeDetectedGitLinks,
+  sanitizeProjectLinks,
+} from "@/lib/git-remotes";
+import {
   applyWorkspaceBackup,
   type ImportMode,
   type WorkspaceBackupFile,
@@ -29,8 +35,15 @@ import type {
   Project,
   ProjectGroup,
   ProjectGroupUpdate,
+  ProjectLink,
   ProjectUpdate,
 } from "@/types/project";
+
+export interface GitRepoDetectionResult {
+  status: "preview" | "unchanged" | "updated" | "cleared" | "not-found";
+  links: ProjectLink[];
+  message: string;
+}
 
 export interface ProjectStoreState {
   /** Ordered list of tracked project folders. */
@@ -56,6 +69,8 @@ export interface ProjectStoreState {
   removeProject: (id: string) => void;
   /** Update a project's metadata or per-folder IDE override. */
   updateProject: (id: string, updates: ProjectUpdate) => void;
+  /** Scan a project's folder for Git remotes and update its stored Git links. */
+  detectProjectGitLinks: (id: string) => Promise<GitRepoDetectionResult>;
   /** Pin or unpin a project folder in the sidebar. */
   togglePinProject: (id: string) => void;
   /** Select a project by ID (or clear selection with `null`). */
@@ -277,11 +292,13 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
     }
 
     const trimmedName = input.name?.trim();
+    const initialLinks = sanitizeProjectLinks(input.links);
     const newProject: Project = {
       id: generateProjectId(),
       name: trimmedName || extractFolderName(normalizedPath),
       path: normalizedPath,
       ...(input.defaultIde !== undefined ? { defaultIde: input.defaultIde } : {}),
+      ...(initialLinks.length > 0 ? { links: initialLinks } : {}),
     };
 
     set((state) => {
@@ -301,7 +318,96 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       };
     });
 
+    if (initialLinks.length === 0) {
+      void get()
+        .detectProjectGitLinks(newProject.id)
+        .catch(() => {
+          // Ignore background detection failures when adding non-repo or preview folders.
+        });
+    }
+
     return newProject;
+  },
+
+  detectProjectGitLinks: async (id) => {
+    const target = get().projects.find((project) => project.id === id);
+    if (!target) {
+      return {
+        status: "not-found",
+        links: [],
+        message: "Project not found.",
+      };
+    }
+
+    const scan = await detectGitRemotes(target.path);
+    const latest = get().projects.find((project) => project.id === id);
+    if (!latest || latest.path !== target.path) {
+      return {
+        status: "not-found",
+        links: [],
+        message: "Project is no longer available.",
+      };
+    }
+
+    const existingGitLinks = getGitLinks(latest);
+    if (scan.mode === "preview") {
+      return {
+        status: "preview",
+        links: existingGitLinks,
+        message:
+          "Preview mode: Git repository detection runs inside the Tauri desktop app.",
+      };
+    }
+
+    const detected = scan.links;
+    const prevGitSerialized = JSON.stringify(existingGitLinks);
+    const nextGitSerialized = JSON.stringify(detected);
+
+    if (detected.length === 0) {
+      if (existingGitLinks.length > 0) {
+        const merged = mergeDetectedGitLinks(latest.links, []);
+        get().updateProject(id, {
+          links: merged.length > 0 ? merged : undefined,
+        });
+        return {
+          status: "cleared",
+          links: [],
+          message:
+            "No Git repository found in this folder — cleared previously saved Git remotes.",
+        };
+      }
+      return {
+        status: "not-found",
+        links: [],
+        message: "No Git repository remotes found in this folder.",
+      };
+    }
+
+    if (prevGitSerialized === nextGitSerialized) {
+      const label =
+        detected.length === 1
+          ? `${detected[0].label} repository`
+          : `${detected.length} Git remotes`;
+      return {
+        status: "unchanged",
+        links: detected,
+        message: `Git repository is already up to date (${label}).`,
+      };
+    }
+
+    const merged = mergeDetectedGitLinks(latest.links, detected);
+    get().updateProject(id, {
+      links: merged.length > 0 ? merged : undefined,
+    });
+
+    return {
+      status: "updated",
+      links: detected,
+      message:
+        detected.length === 1
+          ? `Detected ${detected[0].label} repository.`
+          : `Detected ${detected.length} Git repository remotes.`,
+    };
   },
 
   removeProject: (id) => {
@@ -383,6 +489,15 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
             updated.pinned = true;
           } else {
             delete updated.pinned;
+          }
+        }
+
+        if ("links" in updates) {
+          const sanitizedLinks = sanitizeProjectLinks(updates.links);
+          if (sanitizedLinks.length > 0) {
+            updated.links = sanitizedLinks;
+          } else {
+            delete updated.links;
           }
         }
 

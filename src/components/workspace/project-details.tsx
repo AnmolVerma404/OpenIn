@@ -19,6 +19,8 @@ import {
   openFolderInFileManager,
 } from "@/lib/file-manager";
 import { pickProjectFolders } from "@/lib/folder-picker";
+import { getGitLinks } from "@/lib/git-remotes";
+import { openExternalUrl } from "@/lib/ide-discovery";
 import { openProjectInIde } from "@/lib/tauri-launcher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,6 +38,7 @@ import { useTheme } from "@/components/theme/theme-provider";
 import { ManageCustomIdesDialog } from "@/components/ide/manage-custom-ides-dialog";
 import { AddByPathDialog } from "@/components/workspace/add-by-path-dialog";
 import { ConfirmDeleteDialog } from "@/components/workspace/confirm-delete-dialog";
+import { GitRemoteButton } from "@/components/workspace/git-remote-button";
 import { ProjectActionsMenu } from "@/components/workspace/project-actions-menu";
 import { ProjectNameEditor } from "@/components/workspace/project-name-editor";
 import {
@@ -44,6 +47,7 @@ import {
   resolveProjectIde,
 } from "@/constants/ides";
 import { useProjectStore } from "@/store/use-project-store";
+import type { ProjectLink } from "@/types/project";
 
 interface LaunchFeedback {
   kind: "success" | "error";
@@ -64,6 +68,9 @@ export function ProjectDetails() {
   const updateProject = useProjectStore((state) => state.updateProject);
   const togglePinProject = useProjectStore((state) => state.togglePinProject);
   const removeProject = useProjectStore((state) => state.removeProject);
+  const detectProjectGitLinks = useProjectStore(
+    (state) => state.detectProjectGitLinks,
+  );
 
   const [manageIdesOpen, setManageIdesOpen] = useState(false);
   const [addByPathOpen, setAddByPathOpen] = useState(false);
@@ -118,6 +125,40 @@ export function ProjectDetails() {
           error instanceof Error
             ? error.message
             : "Could not open folder in file manager.",
+      });
+    }
+  };
+
+  const handleOpenGitLink = async (link: ProjectLink) => {
+    setLaunchFeedback(null);
+    try {
+      await openExternalUrl(link.url);
+    } catch (error) {
+      setLaunchFeedback({
+        kind: "error",
+        message:
+          error instanceof Error
+            ? error.message
+            : `Could not open ${link.label} repository.`,
+      });
+    }
+  };
+
+  const handleDetectGitRepo = async (projectId: string) => {
+    setLaunchFeedback(null);
+    try {
+      const result = await detectProjectGitLinks(projectId);
+      setLaunchFeedback({
+        kind: "success",
+        message: result.message,
+      });
+    } catch (error) {
+      setLaunchFeedback({
+        kind: "error",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Could not detect Git repository.",
       });
     }
   };
@@ -185,6 +226,7 @@ export function ProjectDetails() {
   const isOverridden =
     selectedProject.defaultIde !== undefined &&
     effectiveIdeId === selectedProject.defaultIde;
+  const gitLinks = getGitLinks(selectedProject);
 
   const handleOpenProject = async () => {
     setIsLaunching(true);
@@ -259,12 +301,16 @@ export function ProjectDetails() {
                   <ProjectActionsMenu
                     project={selectedProject}
                     triggerSize="icon-sm"
+                    hasGitLinks={gitLinks.length > 0}
                     onOpenInFileManager={() =>
                       void handleOpenInFileManager(selectedProject.path)
                     }
                     onCopyPath={() => void handleCopyPath(selectedProject.path)}
                     onTogglePin={() => togglePinProject(selectedProject.id)}
                     onRename={() => setRenameTrigger((count) => count + 1)}
+                    onDetectGitRepo={() =>
+                      void handleDetectGitRepo(selectedProject.id)
+                    }
                     onRemove={() => setConfirmRemoveOpen(true)}
                   />
                 </div>
@@ -313,6 +359,11 @@ export function ProjectDetails() {
               >
                 <FolderOpenIcon className="size-4" aria-hidden="true" />
               </Button>
+              <GitRemoteButton
+                gitLinks={gitLinks}
+                onOpenLink={(link) => void handleOpenGitLink(link)}
+                onRefresh={() => void handleDetectGitRepo(selectedProject.id)}
+              />
             </div>
           </div>
 
